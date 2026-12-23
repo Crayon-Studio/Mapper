@@ -1,0 +1,2605 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>M A P P E R — Minecraft Map Art Generator</title>
+
+  <!-- Google Fonts: Inter, JetBrains Mono & Orbitron (Display Font for M A P P E R) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            display: ['Orbitron', 'sans-serif'],
+          },
+          colors: {
+            app: '#0f1115',
+            panel: '#181b20',
+            border: '#262a33',
+            hover: '#2d3340',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- === CSS === -->
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #0f1115;
+      color: #e5e7eb;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Crisp pixelated rendering for Minecraft canvases & block icons */
+    .pixelated {
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Dark checkerboard canvas viewport background */
+    .checkerboard-bg {
+      background-color: #0d0f13;
+      background-image:
+        linear-gradient(45deg, #151820 25%, transparent 25%),
+        linear-gradient(-45deg, #151820 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #151820 75%),
+        linear-gradient(-45deg, transparent 75%, #151820 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #13161b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2c313d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3d4454;
+    }
+
+    /* Sleek custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #262a33;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 2px solid #0f1115;
+      cursor: pointer;
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.4);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #34d399;
+      transform: scale(1.1);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #10b981;
+      border: 2px solid #0f1115;
+      cursor: pointer;
+    }
+
+    /* Split slider handle styling */
+    .split-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #10b981;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.7);
+      cursor: ew-resize;
+      z-index: 20;
+      touch-action: none;
+    }
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 9999px;
+      background: #181b20;
+      border: 2px solid #10b981;
+      color: #10b981;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+      user-select: none;
+    }
+
+    /* Block card active state */
+    .block-card {
+      transition: background-color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+    }
+    .block-card.selected {
+      background-color: rgba(16, 185, 129, 0.12);
+      border-color: #10b981;
+    }
+    .block-card:not(.selected) {
+      opacity: 0.62;
+    }
+    .block-card:hover {
+      opacity: 1;
+      background-color: #2d3340;
+    }
+    .block-card.selected:hover {
+      background-color: rgba(16, 185, 129, 0.18);
+    }
+
+    /* Drag-over highlight */
+    .drop-active {
+      border-color: #10b981 !important;
+      background-color: rgba(16, 185, 129, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="bg-app text-gray-200 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Main Responsive Split-Screen Workspace -->
+  <div class="flex flex-col lg:flex-row min-h-screen lg:h-screen lg:overflow-hidden">
+
+    <!-- ========================================== -->
+    <!-- LEFT / CENTER MAIN STAGE                   -->
+    <!-- ========================================== -->
+    <main class="flex-1 flex flex-col min-w-0 bg-app relative">
+
+      <!-- Top Stage Toolbar -->
+      <header class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-panel border-b border-border z-10">
+        <!-- Brand -->
+        <div class="flex items-center">
+          <h1 class="font-display text-base sm:text-lg font-black tracking-[0.28em] bg-gradient-to-r from-emerald-400 via-teal-300 to-blue-400 bg-clip-text text-transparent select-none pl-1">
+            M A P P E R
+          </h1>
+        </div>
+
+        <!-- Center Controls: Zoom & Comparison Mode -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Zoom Group -->
+          <div class="inline-flex items-center rounded-lg bg-app border border-border p-0.5 text-xs font-medium" role="group" aria-label="Zoom controls">
+            <button data-zoom="0.5" class="zoom-btn px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-hover transition">50%</button>
+            <button data-zoom="1" class="zoom-btn px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-hover transition">100%</button>
+            <button data-zoom="2" class="zoom-btn px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-hover transition">200%</button>
+            <button data-zoom="fit" class="zoom-btn px-2.5 py-1.5 rounded-md bg-emerald-500/20 text-emerald-400 transition">Fit</button>
+          </div>
+
+          <!-- Comparison Mode Toggle -->
+          <div class="inline-flex items-center rounded-lg bg-app border border-border p-0.5 text-xs font-medium" role="group" aria-label="View mode">
+            <button data-view="preview" class="view-btn px-2.5 py-1.5 rounded-md bg-blue-500/20 text-blue-400 transition">Preview</button>
+            <button data-view="split" class="view-btn px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-hover transition">Split Slider</button>
+            <button data-view="original" class="view-btn px-2.5 py-1.5 rounded-md text-gray-400 hover:text-white hover:bg-hover transition">Original</button>
+          </div>
+        </div>
+
+        <!-- Live Material Count Summary Badge -->
+        <div id="materialBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-app border border-border text-xs font-mono">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="badgeBlocks" class="text-white font-semibold">16,384</span>
+          <span class="text-gray-400">blocks</span>
+          <span class="text-gray-600">•</span>
+          <span id="badgeStacks" class="text-emerald-400 font-semibold">256</span>
+          <span class="text-gray-400">stacks</span>
+        </div>
+      </header>
+
+      <!-- Interactive Canvas Viewport -->
+      <div id="viewport" class="flex-1 relative overflow-auto checkerboard-bg flex items-center justify-center p-4 sm:p-8 min-h-[380px] lg:min-h-0">
+
+        <!-- Empty State Dropzone Overlay -->
+        <div id="emptyState" class="max-w-md w-full rounded-2xl border-2 border-dashed border-border bg-panel/90 backdrop-blur-sm p-8 text-center shadow-2xl transition">
+          <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <h2 class="text-lg font-semibold text-white mb-1">Drop an image to begin</h2>
+          <p class="text-sm text-gray-400 mb-6">Supports PNG, JPG, and WebP. Everything runs 100% locally in your browser.</p>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <button id="emptyUploadBtn" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-lg shadow-emerald-950/50 transition cursor-pointer">
+              Choose Image
+            </button>
+            <button id="loadSampleBtn" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-lg shadow-blue-950/50 transition cursor-pointer">
+              Load Sample Art
+            </button>
+          </div>
+        </div>
+
+        <!-- Canvas Stage Wrapper (hidden until image loaded) -->
+        <div id="canvasStage" class="hidden relative shadow-2xl ring-1 ring-white/10 rounded-sm overflow-hidden select-none bg-black">
+          <!-- Converted Minecraft Map Art Canvas -->
+          <canvas id="mapCanvas" class="pixelated block"></canvas>
+
+          <!-- Original Image Overlay Canvas (used in Original & Split modes) -->
+          <canvas id="origCanvas" class="pixelated block absolute inset-0 pointer-events-none hidden"></canvas>
+
+          <!-- Map Grid Overlay Lines (shown when grid > 1x1) -->
+          <div id="gridOverlay" class="absolute inset-0 pointer-events-none hidden"></div>
+
+          <!-- Split Slider Handle -->
+          <div id="splitDivider" class="split-divider hidden" style="left: 50%;">
+            <div class="split-handle" title="Drag to compare">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Labels for Split Mode -->
+          <div id="splitLabels" class="hidden pointer-events-none">
+            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-black/70 text-[11px] font-medium text-gray-200 border border-white/10">Original</span>
+            <span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-emerald-950/80 text-[11px] font-medium text-emerald-300 border border-emerald-500/30">Minecraft Map</span>
+          </div>
+        </div>
+
+        <!-- Processing Indicator -->
+        <div id="processingPill" class="hidden absolute bottom-4 left-4 px-3 py-1.5 rounded-full bg-panel/95 border border-border text-xs text-emerald-400 font-medium flex items-center gap-2 shadow-lg">
+          <svg class="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          Converting pixels...
+        </div>
+
+        <!-- Bottom-right Info Pill -->
+        <div id="stageInfoPill" class="hidden absolute bottom-4 right-4 px-3 py-1.5 rounded-lg bg-panel/90 border border-border text-[11px] font-mono text-gray-400 backdrop-blur-sm">
+          <span id="infoResolution">128 × 128 px</span> • <span id="infoColors">0 colors used</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- RIGHT SCROLLABLE SIDEBAR                   -->
+    <!-- ========================================== -->
+    <aside class="w-full lg:w-[410px] xl:w-[420px] shrink-0 bg-panel border-t lg:border-t-0 lg:border-l border-border flex flex-col lg:h-screen">
+
+      <!-- Sidebar Tab Navigation -->
+      <nav class="grid grid-cols-4 border-b border-border bg-[#14171c] shrink-0" role="tablist">
+        <button data-tab="image" class="tab-btn py-3 px-2 text-xs font-semibold border-b-2 border-emerald-500 text-emerald-400 transition">Image & Grid</button>
+        <button data-tab="shading" class="tab-btn py-3 px-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition">Shading</button>
+        <button data-tab="palette" class="tab-btn py-3 px-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition">Palette</button>
+        <button data-tab="export" class="tab-btn py-3 px-2 text-xs font-semibold border-b-2 border-transparent text-gray-400 hover:text-gray-200 transition">Export</button>
+      </nav>
+
+      <!-- Scrollable Tab Content Area -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- ======================================== -->
+        <!-- TAB 1: IMAGE & GRID                      -->
+        <!-- ======================================== -->
+        <section id="tab-image" class="tab-panel space-y-4">
+          <!-- File Upload Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Source Image</h3>
+              <button id="sidebarSampleBtn" class="text-xs font-medium text-blue-400 hover:text-blue-300 transition">Load Sample</button>
+            </div>
+
+            <div id="sidebarDropzone" class="rounded-xl border-2 border-dashed border-border hover:border-emerald-500/60 bg-panel/60 p-4 text-center cursor-pointer transition">
+              <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              <p class="text-sm font-medium text-gray-200">Click or drop image here</p>
+              <p id="fileNameLabel" class="text-xs text-gray-500 mt-1 truncate">PNG, JPG, or WebP</p>
+            </div>
+          </div>
+
+          <!-- Map Grid Size Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Map Grid Size</h3>
+              <span id="gridPixelBadge" class="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">128 × 128 px</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="mapWidth" class="block text-xs text-gray-400 mb-1">Width (maps)</label>
+                <select id="mapWidth" class="w-full rounded-lg bg-panel border border-border px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                  <option value="1" selected>1 map (128px)</option>
+                  <option value="2">2 maps (256px)</option>
+                  <option value="3">3 maps (384px)</option>
+                  <option value="4">4 maps (512px)</option>
+                </select>
+              </div>
+              <div>
+                <label for="mapHeight" class="block text-xs text-gray-400 mb-1">Height (maps)</label>
+                <select id="mapHeight" class="w-full rounded-lg bg-panel border border-border px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none">
+                  <option value="1" selected>1 map (128px)</option>
+                  <option value="2">2 maps (256px)</option>
+                  <option value="3">3 maps (384px)</option>
+                  <option value="4">4 maps (512px)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Fit Mode -->
+            <div>
+              <label class="block text-xs text-gray-400 mb-1.5">Image Fit Mode</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button data-fit="cover" class="fit-btn py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition">Cover</button>
+                <button data-fit="contain" class="fit-btn py-1.5 rounded-lg text-xs font-medium bg-panel text-gray-400 border border-border hover:text-white transition">Contain</button>
+                <button data-fit="stretch" class="fit-btn py-1.5 rounded-lg text-xs font-medium bg-panel text-gray-400 border border-border hover:text-white transition">Stretch</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Image Adjustments Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Image Adjustments</h3>
+              <button id="resetAdjustBtn" class="text-xs text-gray-400 hover:text-white transition">Reset</button>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-gray-300">Brightness</span>
+                <span id="valBrightness" class="font-mono text-gray-400">0</span>
+              </div>
+              <input id="sliderBrightness" type="range" min="-50" max="50" value="0" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-gray-300">Contrast</span>
+                <span id="valContrast" class="font-mono text-gray-400">0</span>
+              </div>
+              <input id="sliderContrast" type="range" min="-50" max="50" value="0" class="w-full" />
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs">
+                <span class="text-gray-300">Saturation</span>
+                <span id="valSaturation" class="font-mono text-gray-400">0</span>
+              </div>
+              <input id="sliderSaturation" type="range" min="-100" max="100" value="0" class="w-full" />
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================== -->
+        <!-- TAB 2: SHADING & DITHERING               -->
+        <!-- ======================================== -->
+        <section id="tab-shading" class="tab-panel hidden space-y-4">
+          <!-- Shading & Staircasing Mode Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Shading & Staircasing</h3>
+              <span id="heightEstimateBadge" class="text-[11px] font-mono text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-md">Max Y: 1</span>
+            </div>
+            <div class="grid grid-cols-1 gap-2">
+              <button data-shading="flat" class="shading-btn p-3 rounded-xl border text-left transition bg-panel border-border hover:border-gray-500">
+                <div class="flex items-center justify-between">
+                  <span class="shading-title text-sm font-semibold text-white">Flat (2D)</span>
+                  <span class="text-[10px] font-mono text-gray-400">1 shade • 1 block tall</span>
+                </div>
+                <div class="text-[11px] text-gray-400 mt-0.5">Normal shade only (0.86×). Easiest to build in survival.</div>
+              </button>
+              <button data-shading="classic-3d" class="shading-btn p-3 rounded-xl border text-left transition bg-panel border-border hover:border-gray-500">
+                <div class="flex items-center justify-between">
+                  <span class="shading-title text-sm font-semibold text-white">Classic 3D Staircasing</span>
+                  <span class="text-[10px] font-mono text-gray-400">3 shades • Continuous</span>
+                </div>
+                <div class="text-[11px] text-gray-400 mt-0.5">Traditional north-to-south staircase (0.71×, 0.86×, 1.0×).</div>
+              </button>
+              <button data-shading="valleys" class="shading-btn p-3 rounded-xl border text-left transition bg-emerald-500/15 border-emerald-500">
+                <div class="flex items-center justify-between">
+                  <span class="shading-title text-sm font-semibold text-emerald-300">Valleys (3D Compact)</span>
+                  <span class="text-[10px] font-mono text-emerald-400">3 shades • Low Y</span>
+                </div>
+                <div class="text-[11px] text-gray-300 mt-0.5">Drops down to Y=0 on dark steps to minimize total build height.</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dithering Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-2.5">
+            <label for="ditherSelect" class="block text-xs font-semibold uppercase tracking-wider text-gray-400">Dithering Algorithm</label>
+            <select id="ditherSelect" class="w-full rounded-lg bg-panel border border-border px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none">
+              <option value="floyd-steinberg" selected>Floyd-Steinberg (Error Diffusion)</option>
+              <option value="bayer-2x2">Ordered Dithering (Bayer 2×2)</option>
+              <option value="bayer-4x4">Ordered Dithering (Bayer 4×4)</option>
+              <option value="bayer-8x8">Ordered Dithering (Bayer 8×8)</option>
+              <option value="none">None — Nearest Color (Crisp Pixel Art)</option>
+            </select>
+            <p class="text-[11px] text-gray-500">Ordered Bayer dithering applies a crisp crosshatch pattern; Floyd-Steinberg diffuses color error smoothly.</p>
+          </div>
+
+          <!-- Live Material Breakdown Card -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-gray-400">Material Breakdown</h3>
+              <span id="materialSummarySmall" class="text-[11px] font-mono text-emerald-400">0 types</span>
+            </div>
+            <div id="materialList" class="space-y-1.5 max-h-[340px] overflow-y-auto pr-1">
+              <p class="text-xs text-gray-500 text-center py-6">Load an image to view required blocks & stacks.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================== -->
+        <!-- TAB 3: BLOCK PALETTE                     -->
+        <!-- ======================================== -->
+        <section id="tab-palette" class="tab-panel hidden space-y-3.5">
+          <!-- Version & Presets -->
+          <div class="rounded-xl bg-app border border-border p-3.5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="mcVersion" class="text-xs font-semibold uppercase tracking-wider text-gray-400">MC Version</label>
+              <select id="mcVersion" class="rounded-lg bg-panel border border-border px-2.5 py-1.5 text-xs font-mono text-white focus:border-emerald-500 focus:outline-none">
+                <option value="1.12.2">1.12.2</option>
+                <option value="1.14.4">1.14.4</option>
+                <option value="1.16.4">1.16.4</option>
+                <option value="1.17.1">1.17.1</option>
+                <option value="1.19.4">1.19.4</option>
+                <option value="1.20.2">1.20.2</option>
+                <option value="1.21.1">1.21.1</option>
+                <option value="1.21.8" selected>1.21.8</option>
+              </select>
+            </div>
+
+            <!-- Strict version filter toggle -->
+            <label class="flex items-center justify-between gap-2 text-xs text-gray-300 cursor-pointer select-none pt-0.5">
+              <span>Only show blocks added in this version</span>
+              <input id="onlyThisVersionToggle" type="checkbox" class="w-4 h-4 rounded accent-emerald-500 cursor-pointer" />
+            </label>
+
+            <!-- One-Click Presets -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button data-preset="all" class="preset-btn px-2.5 py-1.5 rounded-lg bg-panel hover:bg-hover border border-border text-xs font-medium text-gray-200 transition">All Blocks</button>
+              <button data-preset="cheap" class="preset-btn px-2.5 py-1.5 rounded-lg bg-panel hover:bg-hover border border-border text-xs font-medium text-emerald-400 transition">Survival Cheap</button>
+              <button data-preset="carpets" class="preset-btn px-2.5 py-1.5 rounded-lg bg-panel hover:bg-hover border border-border text-xs font-medium text-blue-400 transition">Carpets Only</button>
+              <button data-preset="clear" class="preset-btn px-2.5 py-1.5 rounded-lg bg-panel hover:bg-hover border border-border text-xs font-medium text-rose-400 transition">Clear All</button>
+            </div>
+          </div>
+
+          <!-- Search & Category Pills -->
+          <div class="space-y-2.5">
+            <div class="relative">
+              <svg class="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+              </svg>
+              <input id="blockSearch" type="text" placeholder="Search blocks or colors..." class="w-full rounded-lg bg-app border border-border pl-9 pr-3 py-2 text-xs text-white placeholder-gray-500 focus:border-emerald-500 focus:outline-none" />
+            </div>
+
+            <div id="categoryPills" class="flex flex-wrap gap-1.5">
+              <button data-cat="all" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500 text-white transition">All</button>
+              <button data-cat="cheap" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Cheap</button>
+              <button data-cat="wool" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Wool</button>
+              <button data-cat="carpet" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Carpet</button>
+              <button data-cat="concrete" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Concrete</button>
+              <button data-cat="terracotta" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Terracotta</button>
+              <button data-cat="stone" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Stone</button>
+              <button data-cat="wood" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Wood</button>
+              <button data-cat="other" class="cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition">Other</button>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-gray-400 px-0.5">
+              <span id="activePaletteCount">0 blocks selected</span>
+              <span class="text-gray-500">Click to toggle</span>
+            </div>
+          </div>
+
+          <!-- Interactive Block Grid -->
+          <div id="blockGrid" class="grid grid-cols-2 gap-2 pb-4"></div>
+        </section>
+
+        <!-- ======================================== -->
+        <!-- TAB 4: EXPORT                            -->
+        <!-- ======================================== -->
+        <section id="tab-export" class="tab-panel hidden space-y-4">
+          <!-- Preview PNG Export -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Preview Image (.png)</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Download the crisp pixel-exact Minecraft map preview.</p>
+            </div>
+            <button id="exportPngBtn" class="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download Preview PNG
+            </button>
+          </div>
+
+          <!-- Map Data Export (map_0.dat) -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Minecraft Map Data (map_0.dat)</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Gzip-compressed NBT map file for your world's <code class="text-emerald-400 font-mono">data/</code> folder.</p>
+            </div>
+
+            <!-- Tile selector shown when map grid > 1x1 -->
+            <div id="tileSelectorWrap" class="hidden space-y-1.5">
+              <label for="tileSelect" class="block text-xs text-gray-400">Select Map Tile (128×128 each)</label>
+              <select id="tileSelect" class="w-full rounded-lg bg-panel border border-border px-3 py-2 text-xs font-mono text-white focus:border-blue-500 focus:outline-none"></select>
+            </div>
+
+            <button id="exportDatBtn" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-950/40 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+              </svg>
+              Download map_0.dat
+            </button>
+          </div>
+
+          <!-- Structure NBT Export (.nbt) -->
+          <div class="rounded-xl bg-app border border-border p-4 space-y-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">Structure Schematic (.nbt)</h3>
+              <p class="text-xs text-gray-400 mt-0.5">Gzip-compressed vanilla Structure Block / Litematica-importable <code class="text-blue-400 font-mono">.nbt</code> with automatic staircase Y-heights and north support row.</p>
+            </div>
+            <div class="rounded-lg bg-panel border border-border p-2.5 text-[11px] font-mono text-gray-400 flex items-center justify-between">
+              <span>NBT Engine:</span>
+              <span id="nbtEngineStatus" class="text-emerald-400">Loading nbtify...</span>
+            </div>
+            <button id="exportNbtBtn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-blue-600 hover:from-emerald-600 hover:to-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+              Download Structure .nbt
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast Notification Container (No browser alert() used) -->
+  <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================== -->
+  <!-- VANILLA ES MODULE JAVASCRIPT               -->
+  <!-- ========================================== -->
+  <script type="module">
+    // ==========================================
+    // === NBTIFY IMPORT & FALLBACK LOADER    ===
+    // ==========================================
+    let NBT = null;
+    const nbtEngineStatusEl = document.getElementById('nbtEngineStatus');
+
+    async function initNbtify() {
+      try {
+        NBT = await import('https://esm.sh/nbtify');
+        nbtEngineStatusEl.textContent = 'nbtify (CDN Ready)';
+        nbtEngineStatusEl.className = 'text-emerald-400';
+      } catch (err) {
+        console.warn('nbtify CDN unavailable, using built-in Gzip NBT writer fallback:', err);
+        nbtEngineStatusEl.textContent = 'Built-in Gzip NBT Writer';
+        nbtEngineStatusEl.className = 'text-blue-400';
+      }
+    }
+    initNbtify();
+
+    // ==========================================
+    // === BLOCK DATA (OFFICIAL MAP COLORS)   ===
+    // ==========================================
+    // Easily expandable array of official Minecraft Map Color IDs with accurate release versions.
+    const VERSION_ORDER = {
+      '1.12.2': 1,
+      '1.14.4': 2,
+      '1.16.4': 3,
+      '1.17.1': 4,
+      '1.19.4': 5,
+      '1.20.2': 6,
+      '1.21.1': 7,
+      '1.21.8': 8
+    };
+
+    const DATA_VERSIONS = {
+      '1.12.2': 1343,
+      '1.14.4': 1976,
+      '1.16.4': 2584,
+      '1.17.1': 2730,
+      '1.19.4': 3337,
+      '1.20.2': 3578,
+      '1.21.1': 3955,
+      '1.21.8': 4440
+    };
+
+    const MAP_COLORS = [
+      {
+        colorId: 1, name: 'Grass', rgb: [127, 178, 56],
+        blocks: [
+          { id: 'grass_block', texture: 'grass_block_top', name: 'Grass Block', version: '1.12.2', tags: ['cheap', 'other'] },
+          { id: 'slime_block', name: 'Slime Block', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 2, name: 'Sand', rgb: [247, 233, 163],
+        blocks: [
+          { id: 'birch_planks', name: 'Birch Planks', version: '1.12.2', tags: ['cheap', 'wood'] },
+          { id: 'sandstone', texture: 'sandstone_top', name: 'Sandstone', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'glowstone', name: 'Glowstone', version: '1.12.2', tags: ['other'] },
+          { id: 'scaffolding', texture: 'scaffolding_top', name: 'Scaffolding', version: '1.14.4', tags: ['cheap', 'wood'] },
+          { id: 'ochre_froglight', texture: 'ochre_froglight_top', name: 'Ochre Froglight', version: '1.19.4', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 3, name: 'Wool', rgb: [199, 199, 199],
+        blocks: [
+          { id: 'mushroom_stem', name: 'Mushroom Stem', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 4, name: 'Fire', rgb: [255, 0, 0],
+        blocks: [
+          { id: 'redstone_block', name: 'Redstone Block', version: '1.12.2', tags: ['other'] },
+          { id: 'tnt', texture: 'tnt_top', name: 'TNT', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 5, name: 'Ice', rgb: [160, 160, 255],
+        blocks: [
+          { id: 'packed_ice', name: 'Packed Ice', version: '1.12.2', tags: ['other'] },
+          { id: 'blue_ice', name: 'Blue Ice', version: '1.14.4', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 6, name: 'Metal', rgb: [167, 167, 167],
+        blocks: [
+          { id: 'iron_block', name: 'Iron Block', version: '1.12.2', tags: ['other'] },
+          { id: 'lodestone', texture: 'lodestone_top', name: 'Lodestone', version: '1.16.4', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 7, name: 'Plant', rgb: [0, 124, 0],
+        blocks: [
+          { id: 'oak_leaves', name: 'Oak Leaves', version: '1.12.2', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 8, name: 'Snow', rgb: [255, 255, 255],
+        blocks: [
+          { id: 'white_wool', name: 'White Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'white_carpet', texture: 'white_wool', name: 'White Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'white_concrete', name: 'White Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'snow_block', texture: 'snow', name: 'Snow Block', version: '1.12.2', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 9, name: 'Clay', rgb: [164, 168, 184],
+        blocks: [
+          { id: 'clay', name: 'Clay', version: '1.12.2', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 10, name: 'Dirt', rgb: [151, 109, 77],
+        blocks: [
+          { id: 'dirt', name: 'Dirt', version: '1.12.2', tags: ['cheap', 'other'] },
+          { id: 'jungle_planks', name: 'Jungle Planks', version: '1.12.2', tags: ['cheap', 'wood'] },
+          { id: 'granite', name: 'Granite', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'packed_mud', name: 'Packed Mud', version: '1.19.4', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 11, name: 'Stone', rgb: [112, 112, 112],
+        blocks: [
+          { id: 'cobblestone', name: 'Cobblestone', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'stone', name: 'Stone', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'andesite', name: 'Andesite', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'smooth_stone', name: 'Smooth Stone', version: '1.14.4', tags: ['cheap', 'stone'] }
+        ]
+      },
+      {
+        colorId: 12, name: 'Water', rgb: [64, 64, 255],
+        blocks: [
+          { id: 'water', texture: 'water_still', name: 'Water', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 13, name: 'Wood', rgb: [143, 119, 72],
+        blocks: [
+          { id: 'oak_planks', name: 'Oak Planks', version: '1.12.2', tags: ['cheap', 'wood'] },
+          { id: 'barrel', texture: 'barrel_top', name: 'Barrel', version: '1.14.4', tags: ['cheap', 'wood'] },
+          { id: 'bamboo_planks', name: 'Bamboo Planks', version: '1.20.2', tags: ['cheap', 'wood'] },
+          { id: 'bamboo_mosaic', name: 'Bamboo Mosaic', version: '1.20.2', tags: ['wood'] }
+        ]
+      },
+      {
+        colorId: 14, name: 'Quartz', rgb: [255, 252, 245],
+        blocks: [
+          { id: 'diorite', name: 'Diorite', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'quartz_block', texture: 'quartz_block_top', name: 'Quartz Block', version: '1.12.2', tags: ['stone'] },
+          { id: 'pale_oak_planks', name: 'Pale Oak Planks', version: '1.21.8', tags: ['wood'] }
+        ]
+      },
+      {
+        colorId: 15, name: 'Orange', rgb: [216, 127, 51],
+        blocks: [
+          { id: 'orange_wool', name: 'Orange Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'orange_carpet', texture: 'orange_wool', name: 'Orange Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'orange_concrete', name: 'Orange Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'acacia_planks', name: 'Acacia Planks', version: '1.12.2', tags: ['cheap', 'wood'] },
+          { id: 'copper_block', name: 'Copper Block', version: '1.17.1', tags: ['other'] },
+          { id: 'copper_grate', name: 'Copper Grate', version: '1.21.1', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 16, name: 'Magenta', rgb: [178, 76, 216],
+        blocks: [
+          { id: 'magenta_wool', name: 'Magenta Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'magenta_carpet', texture: 'magenta_wool', name: 'Magenta Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'magenta_concrete', name: 'Magenta Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 17, name: 'Light Blue', rgb: [102, 153, 216],
+        blocks: [
+          { id: 'light_blue_wool', name: 'Light Blue Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'light_blue_carpet', texture: 'light_blue_wool', name: 'Light Blue Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'light_blue_concrete', name: 'Light Blue Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 18, name: 'Yellow', rgb: [229, 229, 51],
+        blocks: [
+          { id: 'yellow_wool', name: 'Yellow Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'yellow_carpet', texture: 'yellow_wool', name: 'Yellow Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'yellow_concrete', name: 'Yellow Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 19, name: 'Lime', rgb: [127, 204, 25],
+        blocks: [
+          { id: 'lime_wool', name: 'Lime Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'lime_carpet', texture: 'lime_wool', name: 'Lime Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'lime_concrete', name: 'Lime Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 20, name: 'Pink', rgb: [242, 127, 165],
+        blocks: [
+          { id: 'pink_wool', name: 'Pink Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'pink_carpet', texture: 'pink_wool', name: 'Pink Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'pink_concrete', name: 'Pink Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'pearlescent_froglight', texture: 'pearlescent_froglight_top', name: 'Pearlescent Froglight', version: '1.19.4', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 21, name: 'Gray', rgb: [76, 76, 76],
+        blocks: [
+          { id: 'gray_wool', name: 'Gray Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'gray_carpet', texture: 'gray_wool', name: 'Gray Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'gray_concrete', name: 'Gray Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'tuff', name: 'Tuff', version: '1.17.1', tags: ['cheap', 'stone'] }
+        ]
+      },
+      {
+        colorId: 22, name: 'Light Gray', rgb: [153, 153, 153],
+        blocks: [
+          { id: 'light_gray_wool', name: 'Light Gray Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'light_gray_carpet', texture: 'light_gray_wool', name: 'Light Gray Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'light_gray_concrete', name: 'Light Gray Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 23, name: 'Cyan', rgb: [76, 127, 153],
+        blocks: [
+          { id: 'cyan_wool', name: 'Cyan Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'cyan_carpet', texture: 'cyan_wool', name: 'Cyan Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'cyan_concrete', name: 'Cyan Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 24, name: 'Purple', rgb: [127, 63, 178],
+        blocks: [
+          { id: 'purple_wool', name: 'Purple Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'purple_carpet', texture: 'purple_wool', name: 'Purple Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'purple_concrete', name: 'Purple Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'amethyst_block', name: 'Amethyst Block', version: '1.17.1', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 25, name: 'Blue', rgb: [51, 76, 178],
+        blocks: [
+          { id: 'blue_wool', name: 'Blue Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'blue_carpet', texture: 'blue_wool', name: 'Blue Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'blue_concrete', name: 'Blue Concrete', version: '1.12.2', tags: ['concrete'] }
+        ]
+      },
+      {
+        colorId: 26, name: 'Brown', rgb: [102, 76, 51],
+        blocks: [
+          { id: 'brown_wool', name: 'Brown Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'brown_carpet', texture: 'brown_wool', name: 'Brown Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'brown_concrete', name: 'Brown Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'dark_oak_planks', name: 'Dark Oak Planks', version: '1.12.2', tags: ['cheap', 'wood'] },
+          { id: 'soul_soil', name: 'Soul Soil', version: '1.16.4', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 27, name: 'Green', rgb: [102, 127, 51],
+        blocks: [
+          { id: 'green_wool', name: 'Green Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'green_carpet', texture: 'green_wool', name: 'Green Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'green_concrete', name: 'Green Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'moss_block', name: 'Moss Block', version: '1.17.1', tags: ['cheap', 'other'] }
+        ]
+      },
+      {
+        colorId: 28, name: 'Red', rgb: [153, 51, 51],
+        blocks: [
+          { id: 'red_wool', name: 'Red Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'red_carpet', texture: 'red_wool', name: 'Red Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'red_concrete', name: 'Red Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'shroomlight', name: 'Shroomlight', version: '1.16.4', tags: ['other'] },
+          { id: 'mangrove_planks', name: 'Mangrove Planks', version: '1.19.4', tags: ['wood'] }
+        ]
+      },
+      {
+        colorId: 29, name: 'Black', rgb: [25, 25, 25],
+        blocks: [
+          { id: 'black_wool', name: 'Black Wool', version: '1.12.2', tags: ['cheap', 'wool'] },
+          { id: 'black_carpet', texture: 'black_wool', name: 'Black Carpet', version: '1.12.2', tags: ['cheap', 'carpet'] },
+          { id: 'black_concrete', name: 'Black Concrete', version: '1.12.2', tags: ['concrete'] },
+          { id: 'coal_block', name: 'Coal Block', version: '1.12.2', tags: ['other'] },
+          { id: 'blackstone', name: 'Blackstone', version: '1.16.4', tags: ['cheap', 'stone'] },
+          { id: 'sculk', name: 'Sculk', version: '1.19.4', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 30, name: 'Gold', rgb: [250, 238, 77],
+        blocks: [
+          { id: 'gold_block', name: 'Gold Block', version: '1.12.2', tags: ['other'] },
+          { id: 'raw_gold_block', name: 'Raw Gold Block', version: '1.17.1', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 31, name: 'Diamond', rgb: [92, 219, 213],
+        blocks: [
+          { id: 'diamond_block', name: 'Diamond Block', version: '1.12.2', tags: ['other'] },
+          { id: 'prismarine_bricks', name: 'Prismarine Bricks', version: '1.12.2', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 32, name: 'Lapis', rgb: [74, 128, 255],
+        blocks: [
+          { id: 'lapis_block', name: 'Lapis Block', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 33, name: 'Emerald', rgb: [0, 217, 58],
+        blocks: [
+          { id: 'emerald_block', name: 'Emerald Block', version: '1.12.2', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 34, name: 'Podzol', rgb: [129, 86, 49],
+        blocks: [
+          { id: 'spruce_planks', name: 'Spruce Planks', version: '1.12.2', tags: ['cheap', 'wood'] }
+        ]
+      },
+      {
+        colorId: 35, name: 'Nether', rgb: [112, 2, 0],
+        blocks: [
+          { id: 'netherrack', name: 'Netherrack', version: '1.12.2', tags: ['cheap', 'stone'] },
+          { id: 'nether_bricks', name: 'Nether Bricks', version: '1.12.2', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 36, name: 'Terracotta White', rgb: [209, 177, 161],
+        blocks: [
+          { id: 'white_terracotta', name: 'White Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] },
+          { id: 'calcite', name: 'Calcite', version: '1.17.1', tags: ['stone'] },
+          { id: 'cherry_planks', name: 'Cherry Planks', version: '1.20.2', tags: ['wood'] }
+        ]
+      },
+      {
+        colorId: 37, name: 'Terracotta Orange', rgb: [159, 82, 36],
+        blocks: [
+          { id: 'orange_terracotta', name: 'Orange Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] },
+          { id: 'terracotta', name: 'Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] },
+          { id: 'resin_bricks', name: 'Resin Bricks', version: '1.21.8', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 38, name: 'Terracotta Magenta', rgb: [149, 87, 108],
+        blocks: [
+          { id: 'magenta_terracotta', name: 'Magenta Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 39, name: 'Terracotta Light Blue', rgb: [112, 108, 138],
+        blocks: [
+          { id: 'light_blue_terracotta', name: 'Light Blue Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 40, name: 'Terracotta Yellow', rgb: [186, 133, 36],
+        blocks: [
+          { id: 'yellow_terracotta', name: 'Yellow Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 41, name: 'Terracotta Lime', rgb: [103, 117, 53],
+        blocks: [
+          { id: 'lime_terracotta', name: 'Lime Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 42, name: 'Terracotta Pink', rgb: [160, 77, 78],
+        blocks: [
+          { id: 'pink_terracotta', name: 'Pink Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 43, name: 'Terracotta Gray', rgb: [57, 41, 35],
+        blocks: [
+          { id: 'gray_terracotta', name: 'Gray Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] },
+          { id: 'tuff_bricks', name: 'Tuff Bricks', version: '1.21.1', tags: ['stone'] },
+          { id: 'polished_tuff', name: 'Polished Tuff', version: '1.21.1', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 44, name: 'Terracotta Light Gray', rgb: [135, 107, 98],
+        blocks: [
+          { id: 'light_gray_terracotta', name: 'Light Gray Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] },
+          { id: 'mud_bricks', name: 'Mud Bricks', version: '1.19.4', tags: ['stone'] }
+        ]
+      },
+      {
+        colorId: 45, name: 'Terracotta Cyan', rgb: [87, 92, 92],
+        blocks: [
+          { id: 'cyan_terracotta', name: 'Cyan Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 46, name: 'Terracotta Purple', rgb: [122, 73, 88],
+        blocks: [
+          { id: 'purple_terracotta', name: 'Purple Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 47, name: 'Terracotta Blue', rgb: [76, 62, 92],
+        blocks: [
+          { id: 'blue_terracotta', name: 'Blue Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 48, name: 'Terracotta Brown', rgb: [76, 50, 35],
+        blocks: [
+          { id: 'brown_terracotta', name: 'Brown Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 49, name: 'Terracotta Green', rgb: [76, 82, 42],
+        blocks: [
+          { id: 'green_terracotta', name: 'Green Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 50, name: 'Terracotta Red', rgb: [142, 60, 46],
+        blocks: [
+          { id: 'red_terracotta', name: 'Red Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 51, name: 'Terracotta Black', rgb: [37, 22, 16],
+        blocks: [
+          { id: 'black_terracotta', name: 'Black Terracotta', version: '1.12.2', tags: ['cheap', 'terracotta'] }
+        ]
+      },
+      {
+        colorId: 53, name: 'Crimson', rgb: [148, 63, 97],
+        blocks: [
+          { id: 'crimson_planks', name: 'Crimson Planks', version: '1.16.4', tags: ['wood'] }
+        ]
+      },
+      {
+        colorId: 56, name: 'Warped', rgb: [58, 142, 140],
+        blocks: [
+          { id: 'warped_planks', name: 'Warped Planks', version: '1.16.4', tags: ['wood'] },
+          { id: 'oxidized_copper', name: 'Oxidized Copper', version: '1.17.1', tags: ['other'] }
+        ]
+      },
+      {
+        colorId: 59, name: 'Deepslate', rgb: [100, 100, 100],
+        blocks: [
+          { id: 'deepslate', name: 'Deepslate', version: '1.17.1', tags: ['cheap', 'stone'] },
+          { id: 'cobbled_deepslate', name: 'Cobbled Deepslate', version: '1.17.1', tags: ['cheap', 'stone'] }
+        ]
+      }
+    ];
+
+    // Quick lookup map: blockId -> { block, group }
+    const BLOCK_LOOKUP = new Map();
+    MAP_COLORS.forEach(group => {
+      group.blocks.forEach(block => {
+        BLOCK_LOOKUP.set(block.id, { block, group });
+      });
+    });
+
+    // ==========================================
+    // === APPLICATION STATE                  ===
+    // ==========================================
+    const state = {
+      sourceImage: null,       // HTMLImageElement or HTMLCanvasElement
+      sourceName: '',
+      mapW: 1,
+      mapH: 1,
+      fitMode: 'cover',        // 'cover' | 'contain' | 'stretch'
+      brightness: 0,
+      contrast: 0,
+      saturation: 0,
+      shadingMode: 'valleys',       // 'flat' | 'classic-3d' | 'valleys'
+      dithering: 'floyd-steinberg', // 'none' | 'floyd-steinberg' | 'bayer-2x2' | 'bayer-4x4' | 'bayer-8x8'
+      mcVersion: '1.21.8',
+      onlyThisVersion: false,
+      selectedBlocks: new Set(),
+      preferredGroupBlock: new Map(), // colorId -> blockId (last toggled on)
+      categoryFilter: 'all',
+      searchQuery: '',
+      zoom: 'fit',             // 'fit' | 0.5 | 1 | 2
+      viewMode: 'preview',     // 'preview' | 'split' | 'original'
+      splitPercent: 50,
+
+      // Conversion outputs (always in sync)
+      pixelWidth: 128,
+      pixelHeight: 128,
+      pixelColorIds: null,     // Uint8Array
+      pixelShades: null,       // Uint8Array (0=dark, 1=normal, 2=bright)
+      pixelBlockIds: null,     // Array<string>
+      materialCounts: new Map(),
+      estimatedMaxY: 1
+    };
+
+    // Helper: check if a block matches the current Minecraft version filter
+    function isBlockAllowedByVersion(block) {
+      if (state.onlyThisVersion) {
+        return block.version === state.mcVersion;
+      }
+      return VERSION_ORDER[block.version] <= VERSION_ORDER[state.mcVersion];
+    }
+
+    // Initialize with "Survival Cheap" default selection for a great out-of-the-box experience
+    function applyPreset(presetName, triggerConvert = true) {
+      state.selectedBlocks.clear();
+      state.preferredGroupBlock.clear();
+
+      if (presetName !== 'clear') {
+        MAP_COLORS.forEach(group => {
+          group.blocks.forEach(block => {
+            if (!isBlockAllowedByVersion(block)) return;
+            let include = false;
+            if (presetName === 'all') include = true;
+            else if (presetName === 'cheap') include = block.tags.includes('cheap');
+            else if (presetName === 'carpets') include = block.tags.includes('carpet');
+
+            if (include) {
+              state.selectedBlocks.add(block.id);
+              if (!state.preferredGroupBlock.has(group.colorId)) {
+                state.preferredGroupBlock.set(group.colorId, block.id);
+              }
+            }
+          });
+        });
+      }
+
+      renderBlockGrid();
+      if (triggerConvert && state.sourceImage) scheduleConvert();
+    }
+
+    // ==========================================
+    // === DOM ELEMENTS                       ===
+    // ==========================================
+    const viewport = document.getElementById('viewport');
+    const emptyState = document.getElementById('emptyState');
+    const canvasStage = document.getElementById('canvasStage');
+    const mapCanvas = document.getElementById('mapCanvas');
+    const origCanvas = document.getElementById('origCanvas');
+    const gridOverlay = document.getElementById('gridOverlay');
+    const splitDivider = document.getElementById('splitDivider');
+    const splitLabels = document.getElementById('splitLabels');
+    const processingPill = document.getElementById('processingPill');
+    const stageInfoPill = document.getElementById('stageInfoPill');
+
+    const mapCtx = mapCanvas.getContext('2d', { willReadFrequently: true });
+    const origCtx = origCanvas.getContext('2d', { willReadFrequently: true });
+
+    const fileInput = document.getElementById('fileInput');
+    const sidebarDropzone = document.getElementById('sidebarDropzone');
+    const fileNameLabel = document.getElementById('fileNameLabel');
+    const mapWidthEl = document.getElementById('mapWidth');
+    const mapHeightEl = document.getElementById('mapHeight');
+    const gridPixelBadge = document.getElementById('gridPixelBadge');
+
+    const sliderBrightness = document.getElementById('sliderBrightness');
+    const sliderContrast = document.getElementById('sliderContrast');
+    const sliderSaturation = document.getElementById('sliderSaturation');
+    const valBrightness = document.getElementById('valBrightness');
+    const valContrast = document.getElementById('valContrast');
+    const valSaturation = document.getElementById('valSaturation');
+
+    const ditherSelect = document.getElementById('ditherSelect');
+    const mcVersionEl = document.getElementById('mcVersion');
+    const onlyThisVersionToggle = document.getElementById('onlyThisVersionToggle');
+    const heightEstimateBadge = document.getElementById('heightEstimateBadge');
+    const blockSearchEl = document.getElementById('blockSearch');
+    const blockGridEl = document.getElementById('blockGrid');
+    const activePaletteCountEl = document.getElementById('activePaletteCount');
+
+    const badgeBlocks = document.getElementById('badgeBlocks');
+    const badgeStacks = document.getElementById('badgeStacks');
+    const infoResolution = document.getElementById('infoResolution');
+    const infoColors = document.getElementById('infoColors');
+    const materialListEl = document.getElementById('materialList');
+    const materialSummarySmall = document.getElementById('materialSummarySmall');
+
+    const tileSelectorWrap = document.getElementById('tileSelectorWrap');
+    const tileSelect = document.getElementById('tileSelect');
+
+    // ==========================================
+    // === TOAST NOTIFICATIONS                ===
+    // ==========================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-[#13251e] border-emerald-500/50 text-emerald-200',
+        info: 'bg-[#141e30] border-blue-500/50 text-blue-200',
+        warn: 'bg-[#2a1f12] border-amber-500/50 text-amber-200',
+        error: 'bg-[#2c1519] border-rose-500/50 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl backdrop-blur-md transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // ==========================================
+    // === PROCEDURAL SAMPLE ART GENERATOR    ===
+    // ==========================================
+    function loadSampleArt() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Vibrant sunset sky gradient
+      const sky = ctx.createLinearGradient(0, 0, 0, 320);
+      sky.addColorStop(0, '#1a1f4d');
+      sky.addColorStop(0.38, '#6a2c70');
+      sky.addColorStop(0.7, '#e85d4a');
+      sky.addColorStop(1, '#f9c74f');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Glowing sun
+      const sunGrad = ctx.createRadialGradient(256, 235, 10, 256, 235, 110);
+      sunGrad.addColorStop(0, '#fff7cc');
+      sunGrad.addColorStop(0.4, '#ffd166');
+      sunGrad.addColorStop(1, 'rgba(255, 140, 66, 0)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(256, 235, 110, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.arc(256, 235, 52, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant purple mountain range
+      ctx.fillStyle = '#4a2c5a';
+      ctx.beginPath();
+      ctx.moveTo(0, 320);
+      ctx.lineTo(95, 185);
+      ctx.lineTo(185, 270);
+      ctx.lineTo(310, 155);
+      ctx.lineTo(425, 250);
+      ctx.lineTo(512, 195);
+      ctx.lineTo(512, 340);
+      ctx.lineTo(0, 340);
+      ctx.closePath();
+      ctx.fill();
+
+      // Snow caps
+      ctx.fillStyle = '#f8edeb';
+      ctx.beginPath();
+      ctx.moveTo(310, 155);
+      ctx.lineTo(278, 196);
+      ctx.lineTo(304, 188);
+      ctx.lineTo(320, 202);
+      ctx.lineTo(344, 188);
+      ctx.closePath();
+      ctx.fill();
+
+      // Midground emerald forest hills
+      ctx.fillStyle = '#1b4332';
+      ctx.beginPath();
+      ctx.moveTo(0, 335);
+      ctx.quadraticCurveTo(130, 240, 265, 325);
+      ctx.quadraticCurveTo(400, 260, 512, 330);
+      ctx.lineTo(512, 370);
+      ctx.lineTo(0, 370);
+      ctx.closePath();
+      ctx.fill();
+
+      // Reflective lake
+      const lake = ctx.createLinearGradient(0, 335, 0, 512);
+      lake.addColorStop(0, '#1d3557');
+      lake.addColorStop(0.5, '#2b5876');
+      lake.addColorStop(1, '#0f2027');
+      ctx.fillStyle = lake;
+      ctx.fillRect(0, 335, 512, 177);
+
+      // Sun reflection ripples on water
+      for (let i = 0; i < 16; i++) {
+        const y = 345 + i * 10;
+        const w = Math.max(14, 100 - i * 5);
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 209, 102, 0.78)' : 'rgba(232, 93, 74, 0.55)';
+        ctx.fillRect(256 - w / 2 + Math.sin(i * 1.4) * 10, y, w, 5);
+      }
+
+      // Foreground pine silhouettes
+      ctx.fillStyle = '#0b1d14';
+      const trees = [30, 72, 115, 410, 455, 492];
+      trees.forEach((tx, idx) => {
+        const h = 95 + (idx % 3) * 30;
+        ctx.beginPath();
+        ctx.moveTo(tx, 512 - h - 40);
+        ctx.lineTo(tx - 28, 512);
+        ctx.lineTo(tx + 28, 512);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Stars
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 32; i++) {
+        const sx = (i * 97) % 500 + 6;
+        const sy = (i * 53) % 130 + 10;
+        ctx.fillRect(sx, sy, 3, 3);
+      }
+
+      state.sourceImage = c;
+      state.sourceName = 'sample-sunset-landscape.png';
+      fileNameLabel.textContent = state.sourceName;
+      showStage();
+      scheduleConvert();
+      showToast('Loaded procedural sample landscape!', 'info');
+    }
+
+    // ==========================================
+    // === IMAGE LOADING & DRAG-AND-DROP      ===
+    // ==========================================
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please upload a valid PNG, JPG, or WebP image.', 'error');
+        return;
+      }
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        state.sourceImage = img;
+        state.sourceName = file.name;
+        fileNameLabel.textContent = file.name;
+        showStage();
+        scheduleConvert();
+        showToast(`Loaded "${file.name}" (${img.width}×${img.height})`, 'success');
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        showToast('Failed to decode image file.', 'error');
+      };
+      img.src = objectUrl;
+    }
+
+    function showStage() {
+      emptyState.classList.add('hidden');
+      canvasStage.classList.remove('hidden');
+      stageInfoPill.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // === CONVERSION ENGINE                  ===
+    // ==========================================
+    let convertTimer = null;
+    function scheduleConvert() {
+      if (!state.sourceImage) return;
+      processingPill.classList.remove('hidden');
+      clearTimeout(convertTimer);
+      convertTimer = setTimeout(() => {
+        requestAnimationFrame(runConversion);
+      }, 25);
+    }
+
+    // Build active candidate colors based on enabled blocks & shading mode
+    function buildActivePalette() {
+      const candidates = [];
+
+      // Shading multipliers: Dark (180/255 ≈ 0.71x), Normal (220/255 ≈ 0.86x), Bright (255/255 = 1.0x)
+      const is3D = state.shadingMode === 'classic-3d' || state.shadingMode === 'valleys';
+      const shades = is3D
+        ? [
+            { shadeIndex: 0, mult: 180 / 255 },
+            { shadeIndex: 1, mult: 220 / 255 },
+            { shadeIndex: 2, mult: 1.0 }
+          ]
+        : [
+            { shadeIndex: 1, mult: 220 / 255 }
+          ];
+
+      for (const group of MAP_COLORS) {
+        // Find an active, version-compatible block in this color group
+        let chosenBlockId = null;
+        const pref = state.preferredGroupBlock.get(group.colorId);
+        if (pref && state.selectedBlocks.has(pref)) {
+          const entry = BLOCK_LOOKUP.get(pref);
+          if (entry && isBlockAllowedByVersion(entry.block)) {
+            chosenBlockId = pref;
+          }
+        }
+        if (!chosenBlockId) {
+          for (const b of group.blocks) {
+            if (state.selectedBlocks.has(b.id) && isBlockAllowedByVersion(b)) {
+              chosenBlockId = b.id;
+              break;
+            }
+          }
+        }
+        if (!chosenBlockId) continue;
+
+        const [br, bg, bb] = group.rgb;
+        for (const s of shades) {
+          candidates.push({
+            colorId: group.colorId,
+            shadeIndex: s.shadeIndex,
+            blockId: chosenBlockId,
+            r: Math.round(br * s.mult),
+            g: Math.round(bg * s.mult),
+            b: Math.round(bb * s.mult)
+          });
+        }
+      }
+
+      return candidates;
+    }
+
+    // Bayer Ordered Dithering Matrices (2x2, 4x4, 8x8)
+    const BAYER_MATRICES = {
+      'bayer-2x2': [
+        [0, 2],
+        [3, 1]
+      ],
+      'bayer-4x4': [
+        [0,  8,  2, 10],
+        [12, 4, 14,  6],
+        [3, 11,  1,  9],
+        [15, 7, 13,  5]
+      ],
+      'bayer-8x8': [
+        [0, 32,  8, 40,  2, 34, 10, 42],
+        [48, 16, 56, 24, 50, 18, 58, 26],
+        [12, 44,  4, 36, 14, 46,  6, 38],
+        [60, 28, 52, 20, 62, 30, 54, 22],
+        [3, 35, 11, 43,  1, 33,  9, 41],
+        [51, 19, 59, 27, 49, 17, 57, 25],
+        [15, 47,  7, 39, 13, 45,  5, 37],
+        [63, 31, 55, 23, 61, 29, 53, 21]
+      ]
+    };
+
+    // Compute exact column Y-heights for Flat, Classic 3D, or Valleys (3D Compact)
+    function computeColumnHeights(W, H, pixelShades, mode) {
+      const columns = new Array(W);
+      let globalMaxY = 0;
+
+      for (let x = 0; x < W; x++) {
+        const colY = new Int32Array(H + 1);
+        colY[0] = 0; // North support row at z = 0
+
+        if (mode === 'flat') {
+          // Flat: everything sits at y = 0
+          columns[x] = colY;
+          continue;
+        }
+
+        if (mode === 'classic-3d') {
+          let curY = 0;
+          let minY = 0;
+          for (let z = 1; z <= H; z++) {
+            const shade = pixelShades[(z - 1) * W + x];
+            if (shade === 2) curY += 1;
+            else if (shade === 0) curY -= 1;
+            colY[z] = curY;
+            if (curY < minY) minY = curY;
+          }
+          const shift = -minY;
+          for (let z = 0; z <= H; z++) {
+            colY[z] += shift;
+            if (colY[z] > globalMaxY) globalMaxY = colY[z];
+          }
+          columns[x] = colY;
+          continue;
+        }
+
+        // Valleys (3D Compact): drops straight to the lowest valid valley depth on dark transitions
+        // Precompute how many downward (shade === 0) steps remain before the next upward (shade === 2) step
+        const downsAfter = new Int32Array(H + 1);
+        let runningDowns = 0;
+        for (let z = H; z >= 1; z--) {
+          const shade = pixelShades[(z - 1) * W + x];
+          downsAfter[z] = runningDowns;
+          if (shade === 0) runningDowns += 1;
+          else if (shade === 2) runningDowns = 0;
+        }
+
+        let curY = 0;
+        let segStart = 0;
+        let segMin = 0;
+
+        for (let z = 1; z <= H; z++) {
+          const shade = pixelShades[(z - 1) * W + x];
+          if (shade === 2) {
+            curY += 1;
+            colY[z] = curY;
+          } else if (shade === 1) {
+            colY[z] = curY;
+          } else {
+            // Dark pixel: must be strictly lower than colY[z - 1]
+            const targetValleyY = downsAfter[z];
+            if (targetValleyY < curY) {
+              // Finalize previous segment by shifting its minimum up to 0 if needed
+              if (segMin < 0) {
+                const shift = -segMin;
+                for (let k = segStart; k < z; k++) colY[k] += shift;
+              }
+              // Drop cleanly into the valley bottom
+              curY = targetValleyY;
+              colY[z] = curY;
+              segStart = z;
+              segMin = curY;
+            } else {
+              curY -= 1;
+              colY[z] = curY;
+              if (curY < segMin) segMin = curY;
+            }
+          }
+        }
+
+        // Finalize last segment
+        if (segMin < 0) {
+          const shift = -segMin;
+          for (let k = segStart; k <= H; k++) colY[k] += shift;
+        }
+
+        for (let z = 0; z <= H; z++) {
+          if (colY[z] > globalMaxY) globalMaxY = colY[z];
+        }
+        columns[x] = colY;
+      }
+
+      return { columns, maxHeight: globalMaxY + 1 };
+    }
+
+    // Perceptual redmean weighted RGB distance
+    function findNearestColor(r, g, b, palette) {
+      let best = palette[0];
+      let bestDist = Infinity;
+
+      for (let i = 0; i < palette.length; i++) {
+        const c = palette[i];
+        const rMean = (r + c.r) * 0.5;
+        const dr = r - c.r;
+        const dg = g - c.g;
+        const db = b - c.b;
+        const dist = (((512 + rMean) * dr * dr) >> 8) + 4 * dg * dg + (((767 - rMean) * db * db) >> 8);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = c;
+          if (dist === 0) break;
+        }
+      }
+      return best;
+    }
+
+    // Apply brightness, contrast, and saturation to ImageData in-place
+    function applyImageAdjustments(data) {
+      const bOff = state.brightness * 2.55;
+      const cVal = state.contrast * 2.55;
+      const cFactor = (259 * (cVal + 255)) / (255 * (259 - cVal));
+      const satFactor = 1 + state.saturation / 100;
+
+      if (state.brightness === 0 && state.contrast === 0 && state.saturation === 0) return;
+
+      for (let i = 0; i < data.length; i += 4) {
+        let r = data[i];
+        let g = data[i + 1];
+        let b = data[i + 2];
+
+        // Brightness + Contrast
+        r = cFactor * (r + bOff - 128) + 128;
+        g = cFactor * (g + bOff - 128) + 128;
+        b = cFactor * (b + bOff - 128) + 128;
+
+        // Saturation
+        if (satFactor !== 1) {
+          const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = gray + (r - gray) * satFactor;
+          g = gray + (g - gray) * satFactor;
+          b = gray + (b - gray) * satFactor;
+        }
+
+        data[i]     = r < 0 ? 0 : r > 255 ? 255 : r;
+        data[i + 1] = g < 0 ? 0 : g > 255 ? 255 : g;
+        data[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+      }
+    }
+
+    function runConversion() {
+      if (!state.sourceImage) {
+        processingPill.classList.add('hidden');
+        return;
+      }
+
+      try {
+        const W = state.mapW * 128;
+        const H = state.mapH * 128;
+        state.pixelWidth = W;
+        state.pixelHeight = H;
+
+        mapCanvas.width = W;
+        mapCanvas.height = H;
+        origCanvas.width = W;
+        origCanvas.height = H;
+
+        // 1. Draw resized original image onto origCanvas using selected Fit Mode
+        origCtx.fillStyle = '#0f1115';
+        origCtx.fillRect(0, 0, W, H);
+
+        const srcW = state.sourceImage.naturalWidth || state.sourceImage.width;
+        const srcH = state.sourceImage.naturalHeight || state.sourceImage.height;
+
+        if (state.fitMode === 'stretch') {
+          origCtx.drawImage(state.sourceImage, 0, 0, W, H);
+        } else {
+          const srcRatio = srcW / srcH;
+          const dstRatio = W / H;
+          let drawW, drawH, dx, dy;
+
+          if (state.fitMode === 'cover') {
+            if (srcRatio > dstRatio) {
+              drawH = H;
+              drawW = H * srcRatio;
+            } else {
+              drawW = W;
+              drawH = W / srcRatio;
+            }
+          } else {
+            // contain
+            if (srcRatio > dstRatio) {
+              drawW = W;
+              drawH = W / srcRatio;
+            } else {
+              drawH = H;
+              drawW = H * srcRatio;
+            }
+          }
+          dx = (W - drawW) / 2;
+          dy = (H - drawH) / 2;
+          origCtx.drawImage(state.sourceImage, dx, dy, drawW, drawH);
+        }
+
+        // 2. Get pixels & apply Brightness / Contrast / Saturation
+        const srcImgData = origCtx.getImageData(0, 0, W, H);
+        applyImageAdjustments(srcImgData.data);
+        origCtx.putImageData(srcImgData, 0, 0);
+
+        // 3. Build active Minecraft block color palette
+        const palette = buildActivePalette();
+        if (palette.length === 0) {
+          mapCtx.fillStyle = '#0f1115';
+          mapCtx.fillRect(0, 0, W, H);
+          state.pixelColorIds = null;
+          state.pixelShades = null;
+          state.pixelBlockIds = null;
+          state.materialCounts = new Map();
+          state.estimatedMaxY = 0;
+          updateStatsUI();
+          updateGridOverlay();
+          updateTileSelector();
+          applyZoomAndView();
+          showToast('No blocks selected for this version. Pick blocks or a preset in the Palette tab.', 'warn');
+          return;
+        }
+
+        // Flatten palette into typed arrays for fast inner-loop color matching
+        const palLen = palette.length;
+        const palR = new Int32Array(palLen);
+        const palG = new Int32Array(palLen);
+        const palB = new Int32Array(palLen);
+        for (let i = 0; i < palLen; i++) {
+          palR[i] = palette[i].r;
+          palG[i] = palette[i].g;
+          palB[i] = palette[i].b;
+        }
+
+        // 4. Prepare output arrays & float RGB working buffer
+        const totalPixels = W * H;
+        const workBuf = new Float32Array(totalPixels * 3);
+        const srcData = srcImgData.data;
+        for (let i = 0, j = 0; i < srcData.length; i += 4, j += 3) {
+          workBuf[j]     = srcData[i];
+          workBuf[j + 1] = srcData[i + 1];
+          workBuf[j + 2] = srcData[i + 2];
+        }
+
+        const outImgData = mapCtx.createImageData(W, H);
+        const outData = outImgData.data;
+        const pixelColorIds = new Uint8Array(totalPixels);
+        const pixelShades = new Uint8Array(totalPixels);
+        const pixelBlockIds = new Array(totalPixels);
+        const matCounts = new Map();
+
+        const useFloyd = state.dithering === 'floyd-steinberg';
+        const bayerMat = BAYER_MATRICES[state.dithering] || null;
+        const bayerSize = bayerMat ? bayerMat.length : 0;
+        const bayerDiv = bayerSize * bayerSize;
+        const bayerSpread = 42; // Calibrated threshold spread for Minecraft's color space
+
+        for (let y = 0; y < H; y++) {
+          const bayerRow = bayerMat ? bayerMat[y % bayerSize] : null;
+          for (let x = 0; x < W; x++) {
+            const pIdx = y * W + x;
+            const bIdx = pIdx * 3;
+            const oIdx = pIdx * 4;
+
+            let oldR = workBuf[bIdx];
+            let oldG = workBuf[bIdx + 1];
+            let oldB = workBuf[bIdx + 2];
+
+            // Apply Ordered Bayer Dithering threshold offset if active
+            if (bayerRow) {
+              const threshold = (bayerRow[x % bayerSize] / bayerDiv - 0.5) * bayerSpread;
+              oldR += threshold;
+              oldG += threshold;
+              oldB += threshold;
+            }
+
+            if (oldR < 0) oldR = 0; else if (oldR > 255) oldR = 255;
+            if (oldG < 0) oldG = 0; else if (oldG > 255) oldG = 255;
+            if (oldB < 0) oldB = 0; else if (oldB > 255) oldB = 255;
+
+            // Fast perceptual redmean nearest-color search
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let i = 0; i < palLen; i++) {
+              const rMean = (oldR + palR[i]) * 0.5;
+              const dr = oldR - palR[i];
+              const dg = oldG - palG[i];
+              const db = oldB - palB[i];
+              const dist = (((512 + rMean) * dr * dr) >> 8) + 4 * dg * dg + (((767 - rMean) * db * db) >> 8);
+              if (dist < bestDist) {
+                bestDist = dist;
+                bestIdx = i;
+                if (dist === 0) break;
+              }
+            }
+
+            const match = palette[bestIdx];
+
+            // Write output pixel
+            outData[oIdx]     = match.r;
+            outData[oIdx + 1] = match.g;
+            outData[oIdx + 2] = match.b;
+            outData[oIdx + 3] = 255;
+
+            pixelColorIds[pIdx] = match.colorId;
+            pixelShades[pIdx]   = match.shadeIndex;
+            pixelBlockIds[pIdx] = match.blockId;
+
+            matCounts.set(match.blockId, (matCounts.get(match.blockId) || 0) + 1);
+
+            // Floyd-Steinberg Error Diffusion
+            if (useFloyd) {
+              const errR = oldR - match.r;
+              const errG = oldG - match.g;
+              const errB = oldB - match.b;
+
+              // Right (7/16)
+              if (x + 1 < W) {
+                const ni = bIdx + 3;
+                workBuf[ni]     += errR * 0.4375;
+                workBuf[ni + 1] += errG * 0.4375;
+                workBuf[ni + 2] += errB * 0.4375;
+              }
+              if (y + 1 < H) {
+                const rowBelow = (y + 1) * W;
+                // Bottom-left (3/16)
+                if (x - 1 >= 0) {
+                  const ni = (rowBelow + x - 1) * 3;
+                  workBuf[ni]     += errR * 0.1875;
+                  workBuf[ni + 1] += errG * 0.1875;
+                  workBuf[ni + 2] += errB * 0.1875;
+                }
+                // Bottom (5/16)
+                {
+                  const ni = (rowBelow + x) * 3;
+                  workBuf[ni]     += errR * 0.3125;
+                  workBuf[ni + 1] += errG * 0.3125;
+                  workBuf[ni + 2] += errB * 0.3125;
+                }
+                // Bottom-right (1/16)
+                if (x + 1 < W) {
+                  const ni = (rowBelow + x + 1) * 3;
+                  workBuf[ni]     += errR * 0.0625;
+                  workBuf[ni + 1] += errG * 0.0625;
+                  workBuf[ni + 2] += errB * 0.0625;
+                }
+              }
+            }
+          }
+        }
+
+        mapCtx.putImageData(outImgData, 0, 0);
+
+        state.pixelColorIds = pixelColorIds;
+        state.pixelShades = pixelShades;
+        state.pixelBlockIds = pixelBlockIds;
+        state.materialCounts = matCounts;
+
+        // Compute estimated structure Y height for current staircasing mode
+        const { maxHeight } = computeColumnHeights(W, H, pixelShades, state.shadingMode);
+        state.estimatedMaxY = maxHeight;
+
+        updateStatsUI();
+        updateGridOverlay();
+        updateTileSelector();
+        applyZoomAndView();
+      } catch (err) {
+        console.error('Conversion error:', err);
+        showToast('Error converting image. Please try another image or preset.', 'error');
+      } finally {
+        processingPill.classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // === UI RENDERING, ZOOM & SPLIT VIEW    ===
+    // ==========================================
+    function getBlockTextureUrl(block) {
+      const texName = block.texture || block.id;
+      return `https://cdn.jsdelivr.net/gh/InventivetalentDev/minecraft-assets@${state.mcVersion}/assets/minecraft/textures/block/${texName}.png`;
+    }
+
+    function renderBlockGrid() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const cat = state.categoryFilter;
+      const frag = document.createDocumentFragment();
+      let selectedVisibleCount = 0;
+      let totalSelectedAllowed = 0;
+
+      for (const group of MAP_COLORS) {
+        const [r, g, b] = group.rgb;
+        const rgbCss = `rgb(${r}, ${g}, ${b})`;
+
+        for (const block of group.blocks) {
+          if (!isBlockAllowedByVersion(block)) continue;
+
+          const isSelected = state.selectedBlocks.has(block.id);
+          if (isSelected) totalSelectedAllowed++;
+
+          // Category filter
+          if (cat !== 'all' && !block.tags.includes(cat)) continue;
+
+          // Search filter
+          if (
+            q &&
+            !block.name.toLowerCase().includes(q) &&
+            !block.id.toLowerCase().includes(q) &&
+            !group.name.toLowerCase().includes(q)
+          ) {
+            continue;
+          }
+
+          if (isSelected) selectedVisibleCount++;
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `block-card flex items-center gap-2.5 p-2 rounded-xl border border-border bg-app text-left cursor-pointer ${isSelected ? 'selected' : ''}`;
+          card.title = `${block.name} (Color #${group.colorId} • Added ${block.version})`;
+
+          // Texture box with exact RGB fallback swatch
+          const swatch = document.createElement('div');
+          swatch.className = 'w-8 h-8 rounded-lg shrink-0 overflow-hidden border border-white/15 relative flex items-center justify-center';
+          swatch.style.backgroundColor = rgbCss;
+
+          const img = document.createElement('img');
+          img.src = getBlockTextureUrl(block);
+          img.alt = block.name;
+          img.loading = 'lazy';
+          img.className = 'w-full h-full object-cover pixelated';
+          img.onerror = () => {
+            img.style.display = 'none';
+          };
+          swatch.appendChild(img);
+
+          // Text labels
+          const meta = document.createElement('div');
+          meta.className = 'min-w-0 flex-1';
+
+          const title = document.createElement('div');
+          title.className = 'text-xs font-medium text-gray-100 truncate';
+          title.textContent = block.name;
+
+          const sub = document.createElement('div');
+          sub.className = 'text-[10px] text-gray-500 font-mono truncate';
+          sub.textContent = `${group.name} • ${block.version}`;
+
+          meta.appendChild(title);
+          meta.appendChild(sub);
+
+          card.appendChild(swatch);
+          card.appendChild(meta);
+
+          card.addEventListener('click', () => {
+            if (state.selectedBlocks.has(block.id)) {
+              state.selectedBlocks.delete(block.id);
+              if (state.preferredGroupBlock.get(group.colorId) === block.id) {
+                state.preferredGroupBlock.delete(group.colorId);
+              }
+            } else {
+              state.selectedBlocks.add(block.id);
+              state.preferredGroupBlock.set(group.colorId, block.id);
+            }
+            renderBlockGrid();
+            if (state.sourceImage) scheduleConvert();
+          });
+
+          frag.appendChild(card);
+        }
+      }
+
+      blockGridEl.innerHTML = '';
+      if (!frag.childNodes.length) {
+        const empty = document.createElement('div');
+        empty.className = 'col-span-2 text-center text-xs text-gray-500 py-8';
+        empty.textContent = 'No blocks match your version or search filter.';
+        blockGridEl.appendChild(empty);
+      } else {
+        blockGridEl.appendChild(frag);
+      }
+
+      activePaletteCountEl.textContent = `${totalSelectedAllowed} blocks active`;
+    }
+
+    function updateStatsUI() {
+      const totalBlocks = state.pixelWidth * state.pixelHeight;
+      const totalStacks = Math.ceil(totalBlocks / 64);
+
+      badgeBlocks.textContent = totalBlocks.toLocaleString();
+      badgeStacks.textContent = totalStacks.toLocaleString();
+      infoResolution.textContent = `${state.pixelWidth} × ${state.pixelHeight} px`;
+      infoColors.textContent = `${state.materialCounts.size} block types`;
+      heightEstimateBadge.textContent = `Max Y: ${state.estimatedMaxY || 1}`;
+      materialSummarySmall.textContent = `${state.materialCounts.size} types`;
+
+      // Render sorted material breakdown list
+      materialListEl.innerHTML = '';
+      if (!state.materialCounts.size) {
+        materialListEl.innerHTML = '<p class="text-xs text-gray-500 text-center py-6">Load an image to view required blocks & stacks.</p>';
+        return;
+      }
+
+      const sorted = Array.from(state.materialCounts.entries()).sort((a, b) => b[1] - a[1]);
+      const frag = document.createDocumentFragment();
+
+      for (const [blockId, count] of sorted) {
+        const entry = BLOCK_LOOKUP.get(blockId);
+        const name = entry ? entry.block.name : blockId;
+        const rgb = entry ? entry.group.rgb : [128, 128, 128];
+        const stacks = Math.floor(count / 64);
+        const rem = count % 64;
+        const stackStr = stacks > 0 ? `${stacks}s${rem ? ` + ${rem}` : ''}` : `${rem}`;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-panel border border-border/70 text-xs';
+
+        const left = document.createElement('div');
+        left.className = 'flex items-center gap-2 min-w-0';
+
+        const sw = document.createElement('span');
+        sw.className = 'w-4 h-4 rounded shrink-0 border border-white/15';
+        sw.style.backgroundColor = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+
+        const label = document.createElement('span');
+        label.className = 'text-gray-200 truncate';
+        label.textContent = name;
+
+        left.appendChild(sw);
+        left.appendChild(label);
+
+        const right = document.createElement('div');
+        right.className = 'font-mono text-[11px] text-right shrink-0';
+        right.innerHTML = `<span class="text-white font-semibold">${count.toLocaleString()}</span> <span class="text-emerald-400 ml-1">(${stackStr})</span>`;
+
+        row.appendChild(left);
+        row.appendChild(right);
+        frag.appendChild(row);
+      }
+
+      materialListEl.appendChild(frag);
+    }
+
+    function updateGridOverlay() {
+      gridOverlay.innerHTML = '';
+      if (state.mapW <= 1 && state.mapH <= 1) {
+        gridOverlay.classList.add('hidden');
+        return;
+      }
+      gridOverlay.classList.remove('hidden');
+
+      for (let x = 1; x < state.mapW; x++) {
+        const line = document.createElement('div');
+        line.className = 'absolute top-0 bottom-0 border-l border-dashed border-emerald-400/60';
+        line.style.left = `${(x / state.mapW) * 100}%`;
+        gridOverlay.appendChild(line);
+      }
+      for (let y = 1; y < state.mapH; y++) {
+        const line = document.createElement('div');
+        line.className = 'absolute left-0 right-0 border-t border-dashed border-emerald-400/60';
+        line.style.top = `${(y / state.mapH) * 100}%`;
+        gridOverlay.appendChild(line);
+      }
+    }
+
+    function updateTileSelector() {
+      const totalTiles = state.mapW * state.mapH;
+      if (totalTiles <= 1) {
+        tileSelectorWrap.classList.add('hidden');
+        tileSelect.innerHTML = '<option value="0,0">Tile (0, 0) — map_0.dat</option>';
+        return;
+      }
+
+      tileSelectorWrap.classList.remove('hidden');
+      const prevVal = tileSelect.value;
+      tileSelect.innerHTML = '';
+      let idx = 0;
+      for (let ty = 0; ty < state.mapH; ty++) {
+        for (let tx = 0; tx < state.mapW; tx++) {
+          const opt = document.createElement('option');
+          opt.value = `${tx},${ty}`;
+          opt.textContent = `Row ${ty + 1}, Col ${tx + 1} — map_${idx}.dat`;
+          tileSelect.appendChild(opt);
+          idx++;
+        }
+      }
+      if (prevVal && Array.from(tileSelect.options).some(o => o.value === prevVal)) {
+        tileSelect.value = prevVal;
+      }
+    }
+
+    function updateSplitPosition(pct) {
+      const clamped = Math.max(0, Math.min(100, pct));
+      state.splitPercent = clamped;
+      splitDivider.style.left = `${clamped}%`;
+      origCanvas.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+    }
+
+    function applyZoomAndView() {
+      if (!state.sourceImage) return;
+
+      const W = state.pixelWidth;
+      const H = state.pixelHeight;
+      let displayW, displayH;
+
+      if (state.zoom === 'fit') {
+        const pad = 48;
+        const availW = Math.max(160, viewport.clientWidth - pad);
+        const availH = Math.max(160, viewport.clientHeight - pad);
+        const scale = Math.min(availW / W, availH / H);
+        displayW = Math.round(W * scale);
+        displayH = Math.round(H * scale);
+      } else {
+        // Base 100% displays a 1x1 map cleanly at 384px (3x native) so pixels are crisp & easy to inspect
+        const baseScale = 3 * state.zoom;
+        displayW = Math.round(W * baseScale);
+        displayH = Math.round(H * baseScale);
+      }
+
+      canvasStage.style.width = `${displayW}px`;
+      canvasStage.style.height = `${displayH}px`;
+      mapCanvas.style.width = `${displayW}px`;
+      mapCanvas.style.height = `${displayH}px`;
+      origCanvas.style.width = `${displayW}px`;
+      origCanvas.style.height = `${displayH}px`;
+
+      if (state.viewMode === 'preview') {
+        origCanvas.classList.add('hidden');
+        splitDivider.classList.add('hidden');
+        splitLabels.classList.add('hidden');
+        origCanvas.style.clipPath = 'none';
+      } else if (state.viewMode === 'original') {
+        origCanvas.classList.remove('hidden');
+        splitDivider.classList.add('hidden');
+        splitLabels.classList.add('hidden');
+        origCanvas.style.clipPath = 'none';
+      } else {
+        // split
+        origCanvas.classList.remove('hidden');
+        splitDivider.classList.remove('hidden');
+        splitLabels.classList.remove('hidden');
+        updateSplitPosition(state.splitPercent);
+      }
+    }
+
+    // ==========================================
+    // === NBT EXPORTERS & BUILT-IN FALLBACK  ===
+    // ==========================================
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function exportPreviewPng() {
+      if (!state.sourceImage || !state.pixelColorIds) {
+        showToast('Load and convert an image first.', 'warn');
+        return;
+      }
+      mapCanvas.toBlob((blob) => {
+        if (!blob) {
+          showToast('Failed to export PNG.', 'error');
+          return;
+        }
+        triggerDownload(blob, 'minecraft-map-art.png');
+        showToast('Downloaded minecraft-map-art.png', 'success');
+      }, 'image/png');
+    }
+
+    // Minimal binary NBT encoder + browser CompressionStream Gzip fallback
+    class BinaryNbtWriter {
+      constructor() {
+        this.chunks = [];
+        this.encoder = new TextEncoder();
+      }
+      u8(v) { this.chunks.push(new Uint8Array([v & 0xff])); }
+      i16(v) {
+        const b = new ArrayBuffer(2);
+        new DataView(b).setInt16(0, v, false);
+        this.chunks.push(new Uint8Array(b));
+      }
+      i32(v) {
+        const b = new ArrayBuffer(4);
+        new DataView(b).setInt32(0, v, false);
+        this.chunks.push(new Uint8Array(b));
+      }
+      str(s) {
+        const bytes = this.encoder.encode(s);
+        this.i16(bytes.length);
+        this.chunks.push(bytes);
+      }
+      tagHeader(type, name) {
+        this.u8(type);
+        this.str(name);
+      }
+      byteTag(name, v) { this.tagHeader(1, name); this.u8(v); }
+      intTag(name, v) { this.tagHeader(3, name); this.i32(v); }
+      strTag(name, v) { this.tagHeader(8, name); this.str(v); }
+      byteArrayTag(name, arr) {
+        this.tagHeader(7, name);
+        this.i32(arr.length);
+        this.chunks.push(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
+      }
+      endCompound() { this.u8(0); }
+      toUint8Array() {
+        let total = 0;
+        for (const c of this.chunks) total += c.length;
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const c of this.chunks) {
+          out.set(c, offset);
+          offset += c.length;
+        }
+        return out;
+      }
+    }
+
+    async function gzipUint8Array(bytes) {
+      if (typeof CompressionStream !== 'undefined') {
+        const cs = new CompressionStream('gzip');
+        const writer = cs.writable.getWriter();
+        writer.write(bytes);
+        writer.close();
+        const buf = await new Response(cs.readable).arrayBuffer();
+        return new Uint8Array(buf);
+      }
+      return bytes;
+    }
+
+    async function exportMapDat() {
+      if (!state.sourceImage || !state.pixelColorIds) {
+        showToast('Load and convert an image first.', 'warn');
+        return;
+      }
+
+      try {
+        const [tx, ty] = (tileSelect.value || '0,0').split(',').map(Number);
+        const mapIdx = ty * state.mapW + tx;
+        const colors = new Int8Array(128 * 128);
+
+        for (let y = 0; y < 128; y++) {
+          const srcY = ty * 128 + y;
+          for (let x = 0; x < 128; x++) {
+            const srcX = tx * 128 + x;
+            const pIdx = srcY * state.pixelWidth + srcX;
+            const val = state.pixelColorIds[pIdx] * 4 + state.pixelShades[pIdx];
+            colors[y * 128 + x] = val > 127 ? val - 256 : val;
+          }
+        }
+
+        const dataVersion = DATA_VERSIONS[state.mcVersion] || 3578;
+        let outBytes = null;
+
+        if (NBT && typeof NBT.write === 'function') {
+          try {
+            const nbtData = {
+              DataVersion: new NBT.Int32(dataVersion),
+              data: {
+                scale: new NBT.Int8(0),
+                dimension: 'minecraft:overworld',
+                trackingPosition: new NBT.Int8(0),
+                unlimitedTracking: new NBT.Int8(0),
+                locked: new NBT.Int8(1),
+                xCenter: new NBT.Int32(0),
+                zCenter: new NBT.Int32(0),
+                colors
+              }
+            };
+            outBytes = await NBT.write(nbtData, { compression: 'gzip' });
+          } catch (nbtErr) {
+            console.warn('nbtify write failed, falling back to built-in writer:', nbtErr);
+          }
+        }
+
+        if (!outBytes) {
+          const w = new BinaryNbtWriter();
+          w.tagHeader(10, '');
+          w.intTag('DataVersion', dataVersion);
+          w.tagHeader(10, 'data');
+          w.byteTag('scale', 0);
+          w.strTag('dimension', 'minecraft:overworld');
+          w.byteTag('trackingPosition', 0);
+          w.byteTag('unlimitedTracking', 0);
+          w.byteTag('locked', 1);
+          w.intTag('xCenter', 0);
+          w.intTag('zCenter', 0);
+          w.byteArrayTag('colors', colors);
+          w.endCompound();
+          w.endCompound();
+          outBytes = await gzipUint8Array(w.toUint8Array());
+        }
+
+        const filename = `map_${mapIdx}.dat`;
+        triggerDownload(new Blob([outBytes], { type: 'application/octet-stream' }), filename);
+        showToast(`Downloaded ${filename}`, 'success');
+      } catch (err) {
+        console.error('map_0.dat export error:', err);
+        showToast('Failed to export map_0.dat.', 'error');
+      }
+    }
+
+    async function exportStructureNbt() {
+      if (!state.sourceImage || !state.pixelColorIds) {
+        showToast('Load and convert an image first.', 'warn');
+        return;
+      }
+
+      try {
+        const W = state.pixelWidth;
+        const H = state.pixelHeight;
+        const dataVersion = DATA_VERSIONS[state.mcVersion] || 3578;
+        const { columns, maxHeight } = computeColumnHeights(W, H, state.pixelShades, state.shadingMode);
+
+        // Build unique block palette (index 0 = cobblestone north support row)
+        const paletteMap = new Map();
+        const paletteNames = [];
+        function getPaletteIdx(blockId) {
+          const fullName = `minecraft:${blockId}`;
+          if (!paletteMap.has(fullName)) {
+            paletteMap.set(fullName, paletteNames.length);
+            paletteNames.push(fullName);
+          }
+          return paletteMap.get(fullName);
+        }
+
+        const supportIdx = getPaletteIdx('cobblestone');
+        const totalBlocksCount = W * (H + 1);
+        let outBytes = null;
+
+        if (NBT && typeof NBT.write === 'function') {
+          try {
+            const paletteArr = [];
+            const blocksArr = new Array(totalBlocksCount);
+            let bi = 0;
+
+            for (let x = 0; x < W; x++) {
+              const colY = columns[x];
+              // North support row at z = 0
+              blocksArr[bi++] = {
+                pos: [new NBT.Int32(x), new NBT.Int32(colY[0]), new NBT.Int32(0)],
+                state: new NBT.Int32(supportIdx)
+              };
+              for (let z = 1; z <= H; z++) {
+                const blockId = state.pixelBlockIds[(z - 1) * W + x];
+                const stateIdx = getPaletteIdx(blockId);
+                blocksArr[bi++] = {
+                  pos: [new NBT.Int32(x), new NBT.Int32(colY[z]), new NBT.Int32(z)],
+                  state: new NBT.Int32(stateIdx)
+                };
+              }
+            }
+
+            for (const name of paletteNames) {
+              paletteArr.push({ Name: name });
+            }
+
+            const nbtData = {
+              DataVersion: new NBT.Int32(dataVersion),
+              size: [new NBT.Int32(W), new NBT.Int32(maxHeight), new NBT.Int32(H + 1)],
+              palette: paletteArr,
+              blocks: blocksArr,
+              entities: []
+            };
+            outBytes = await NBT.write(nbtData, { compression: 'gzip' });
+          } catch (nbtErr) {
+            console.warn('nbtify structure write failed, falling back to built-in writer:', nbtErr);
+          }
+        }
+
+        if (!outBytes) {
+          // Collect palette entries first
+          for (let i = 0; i < state.pixelBlockIds.length; i++) {
+            getPaletteIdx(state.pixelBlockIds[i]);
+          }
+
+          const w = new BinaryNbtWriter();
+          w.tagHeader(10, '');
+          w.intTag('DataVersion', dataVersion);
+
+          // size: List<Int>
+          w.tagHeader(9, 'size');
+          w.u8(3);
+          w.i32(3);
+          w.i32(W);
+          w.i32(maxHeight);
+          w.i32(H + 1);
+
+          // palette: List<Compound>
+          w.tagHeader(9, 'palette');
+          w.u8(10);
+          w.i32(paletteNames.length);
+          for (const name of paletteNames) {
+            w.strTag('Name', name);
+            w.endCompound();
+          }
+
+          // blocks: List<Compound>
+          w.tagHeader(9, 'blocks');
+          w.u8(10);
+          w.i32(totalBlocksCount);
+          for (let x = 0; x < W; x++) {
+            const colY = columns[x];
+            // North support block
+            w.tagHeader(9, 'pos');
+            w.u8(3);
+            w.i32(3);
+            w.i32(x);
+            w.i32(colY[0]);
+            w.i32(0);
+            w.intTag('state', supportIdx);
+            w.endCompound();
+
+            for (let z = 1; z <= H; z++) {
+              const blockId = state.pixelBlockIds[(z - 1) * W + x];
+              const stateIdx = getPaletteIdx(blockId);
+              w.tagHeader(9, 'pos');
+              w.u8(3);
+              w.i32(3);
+              w.i32(x);
+              w.i32(colY[z]);
+              w.i32(z);
+              w.intTag('state', stateIdx);
+              w.endCompound();
+            }
+          }
+
+          // entities: empty List
+          w.tagHeader(9, 'entities');
+          w.u8(10);
+          w.i32(0);
+
+          w.endCompound();
+          outBytes = await gzipUint8Array(w.toUint8Array());
+        }
+
+        triggerDownload(new Blob([outBytes], { type: 'application/octet-stream' }), 'minecraft-map-art.nbt');
+        showToast(`Downloaded minecraft-map-art.nbt (Max Y: ${maxHeight})`, 'success');
+      } catch (err) {
+        console.error('Structure .nbt export error:', err);
+        showToast('Failed to export structure .nbt.', 'error');
+      }
+    }
+
+    // ==========================================
+    // === EVENT LISTENERS                    ===
+    // ==========================================
+
+    // Sidebar Tabs
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('border-emerald-500', 'text-emerald-400');
+          b.classList.add('border-transparent', 'text-gray-400');
+        });
+        btn.classList.remove('border-transparent', 'text-gray-400');
+        btn.classList.add('border-emerald-500', 'text-emerald-400');
+
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+      });
+    });
+
+    // Zoom Controls
+    document.querySelectorAll('.zoom-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const z = btn.dataset.zoom;
+        state.zoom = z === 'fit' ? 'fit' : parseFloat(z);
+        document.querySelectorAll('.zoom-btn').forEach(b => {
+          b.classList.remove('bg-emerald-500/20', 'text-emerald-400');
+          b.classList.add('text-gray-400');
+        });
+        btn.classList.remove('text-gray-400');
+        btn.classList.add('bg-emerald-500/20', 'text-emerald-400');
+        applyZoomAndView();
+      });
+    });
+
+    // Comparison View Mode Controls
+    document.querySelectorAll('.view-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.viewMode = btn.dataset.view;
+        document.querySelectorAll('.view-btn').forEach(b => {
+          b.classList.remove('bg-blue-500/20', 'text-blue-400');
+          b.classList.add('text-gray-400');
+        });
+        btn.classList.remove('text-gray-400');
+        btn.classList.add('bg-blue-500/20', 'text-blue-400');
+        applyZoomAndView();
+      });
+    });
+
+    // Split Slider Dragging (Mouse & Touch)
+    let isDraggingSplit = false;
+    function handleSplitMove(clientX) {
+      const rect = canvasStage.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = ((clientX - rect.left) / rect.width) * 100;
+      updateSplitPosition(pct);
+    }
+
+    splitDivider.addEventListener('mousedown', (e) => {
+      isDraggingSplit = true;
+      e.preventDefault();
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (isDraggingSplit) handleSplitMove(e.clientX);
+    });
+    window.addEventListener('mouseup', () => { isDraggingSplit = false; });
+
+    splitDivider.addEventListener('touchstart', (e) => {
+      isDraggingSplit = true;
+      if (e.touches[0]) handleSplitMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+      if (isDraggingSplit && e.touches[0]) handleSplitMove(e.touches[0].clientX);
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDraggingSplit = false; });
+
+    // Image Upload & Drag-and-Drop
+    document.getElementById('emptyUploadBtn').addEventListener('click', () => fileInput.click());
+    sidebarDropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files[0]) handleImageFile(e.target.files[0]);
+      fileInput.value = '';
+    });
+
+    [viewport, sidebarDropzone].forEach(zone => {
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        zone.classList.add('drop-active');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('drop-active'));
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        zone.classList.remove('drop-active');
+        if (e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]);
+      });
+    });
+
+    // Sample Art Buttons
+    document.getElementById('loadSampleBtn').addEventListener('click', loadSampleArt);
+    document.getElementById('sidebarSampleBtn').addEventListener('click', loadSampleArt);
+
+    // Map Grid Size
+    mapWidthEl.addEventListener('change', () => {
+      state.mapW = parseInt(mapWidthEl.value, 10);
+      gridPixelBadge.textContent = `${state.mapW * 128} × ${state.mapH * 128} px`;
+      scheduleConvert();
+    });
+    mapHeightEl.addEventListener('change', () => {
+      state.mapH = parseInt(mapHeightEl.value, 10);
+      gridPixelBadge.textContent = `${state.mapW * 128} × ${state.mapH * 128} px`;
+      scheduleConvert();
+    });
+
+    // Fit Mode
+    document.querySelectorAll('.fit-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fitMode = btn.dataset.fit;
+        document.querySelectorAll('.fit-btn').forEach(b => {
+          b.className = 'fit-btn py-1.5 rounded-lg text-xs font-medium bg-panel text-gray-400 border border-border hover:text-white transition';
+        });
+        btn.className = 'fit-btn py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 transition';
+        scheduleConvert();
+      });
+    });
+
+    // Adjustments Sliders
+    sliderBrightness.addEventListener('input', () => {
+      state.brightness = parseInt(sliderBrightness.value, 10);
+      valBrightness.textContent = state.brightness;
+      scheduleConvert();
+    });
+    sliderContrast.addEventListener('input', () => {
+      state.contrast = parseInt(sliderContrast.value, 10);
+      valContrast.textContent = state.contrast;
+      scheduleConvert();
+    });
+    sliderSaturation.addEventListener('input', () => {
+      state.saturation = parseInt(sliderSaturation.value, 10);
+      valSaturation.textContent = state.saturation;
+      scheduleConvert();
+    });
+    document.getElementById('resetAdjustBtn').addEventListener('click', () => {
+      state.brightness = 0; state.contrast = 0; state.saturation = 0;
+      sliderBrightness.value = 0; sliderContrast.value = 0; sliderSaturation.value = 0;
+      valBrightness.textContent = '0'; valContrast.textContent = '0'; valSaturation.textContent = '0';
+      scheduleConvert();
+    });
+
+    // Shading Mode Toggle
+    document.querySelectorAll('.shading-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.shadingMode = btn.dataset.shading;
+        document.querySelectorAll('.shading-btn').forEach(b => {
+          b.className = 'shading-btn p-3 rounded-xl border text-left transition bg-panel border-border hover:border-gray-500';
+          const titleEl = b.querySelector('.shading-title');
+          if (titleEl) titleEl.className = 'shading-title text-sm font-semibold text-white';
+        });
+        btn.className = 'shading-btn p-3 rounded-xl border text-left transition bg-emerald-500/15 border-emerald-500';
+        const activeTitle = btn.querySelector('.shading-title');
+        if (activeTitle) activeTitle.className = 'shading-title text-sm font-semibold text-emerald-300';
+        scheduleConvert();
+      });
+    });
+
+    // Dithering Select
+    ditherSelect.addEventListener('change', () => {
+      state.dithering = ditherSelect.value;
+      scheduleConvert();
+    });
+
+    // Minecraft Version Filter
+    mcVersionEl.addEventListener('change', () => {
+      state.mcVersion = mcVersionEl.value;
+      renderBlockGrid();
+      if (state.sourceImage) scheduleConvert();
+      showToast(`Switched palette to Minecraft ${state.mcVersion}`, 'info');
+    });
+
+    onlyThisVersionToggle.addEventListener('change', () => {
+      state.onlyThisVersion = onlyThisVersionToggle.checked;
+      renderBlockGrid();
+      if (state.sourceImage) scheduleConvert();
+      showToast(
+        state.onlyThisVersion
+          ? `Showing only blocks added in ${state.mcVersion}`
+          : `Showing all blocks up to ${state.mcVersion}`,
+        'info'
+      );
+    });
+
+    // Presets
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyPreset(btn.dataset.preset, true);
+        showToast(`Applied "${btn.textContent}" preset`, 'info');
+      });
+    });
+
+    // Block Search & Category Pills
+    blockSearchEl.addEventListener('input', () => {
+      state.searchQuery = blockSearchEl.value;
+      renderBlockGrid();
+    });
+
+    document.querySelectorAll('.cat-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        state.categoryFilter = pill.dataset.cat;
+        document.querySelectorAll('.cat-pill').forEach(p => {
+          p.className = 'cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-app border border-border text-gray-400 hover:text-white transition';
+        });
+        pill.className = 'cat-pill px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-500 text-white transition';
+        renderBlockGrid();
+      });
+    });
+
+    // Export Buttons
+    document.getElementById('exportPngBtn').addEventListener('click', exportPreviewPng);
+    document.getElementById('exportDatBtn').addEventListener('click', exportMapDat);
+    document.getElementById('exportNbtBtn').addEventListener('click', exportStructureNbt);
+
+    // Keep Fit zoom responsive on window resize
+    window.addEventListener('resize', () => {
+      if (state.zoom === 'fit' && state.sourceImage) applyZoomAndView();
+    });
+
+    // ==========================================
+    // === INITIALIZE APP                     ===
+    // ==========================================
+    applyPreset('cheap', false);
+  </script>
+</body>
+</html>
