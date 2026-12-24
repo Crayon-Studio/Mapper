@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111214">
+  <meta name="description" content="Turn any image into survival-ready Minecraft map art. Convert images to block palettes, staircases and schematics locally in your browser.">
+  <title>MAPPER — Minecraft Map Art Generator</title>
+  <style>
+/* System font stack keeps this page self-contained. */
+
+:root {
+  color-scheme: dark;
+  --bg: #111214;
+  --panel: #1A1C20;
+  --panel-raised: #202329;
+  --line: #2A2D34;
+  --text: #F2F4F7;
+  --muted: #9BA1A6;
+  --green: #3BA55D;
+  --green-soft: #203c2b;
+  --parchment: #D8C89E;
+  --mono: "DM Mono", "JetBrains Mono", ui-monospace, monospace;
+  --sans: "Space Grotesk", Inter, ui-sans-serif, system-ui, sans-serif;
+  --max: 1180px;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+code { color: var(--parchment); font-family: var(--mono); font-size: .88em; }
+.shell { width: min(var(--max), calc(100% - 64px)); margin-inline: auto; }
+
+.site-header {
+  height: 76px;
+  width: min(1320px, calc(100% - 64px));
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; letter-spacing: .13em; }
+.brand-mark { width: 29px; height: 29px; color: var(--parchment); }
+.main-nav { display: flex; align-items: center; gap: 34px; color: var(--muted); font-size: 13px; }
+.main-nav > a:not(.nav-cta):hover, .footer-link:hover { color: var(--text); }
+.nav-cta {
+  padding: 11px 15px;
+  border: 1px solid #477d56;
+  color: var(--text);
+  background: #1c2c21;
+  transition: background .15s ease, border-color .15s ease;
+}
+.nav-cta:hover, .button-primary:hover { background: #284d33; border-color: var(--green); }
+.nav-cta span, .button span, .footer-link span { color: var(--green); margin-left: 8px; }
+
+.hero {
+  min-height: 590px;
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(440px, 1.05fr);
+  align-items: center;
+  gap: clamp(42px, 7vw, 92px);
+  padding-block: 76px 82px;
+}
+.eyebrow, .feature-index {
+  margin: 0;
+  color: var(--muted);
+  font: 500 10px/1.4 var(--mono);
+  letter-spacing: .13em;
+}
+.status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: var(--green); vertical-align: 1px; }
+.hero h1 {
+  max-width: 590px;
+  margin: 23px 0 19px;
+  font-size: clamp(42px, 5.2vw, 65px);
+  line-height: .99;
+  letter-spacing: -.065em;
+  font-weight: 600;
+}
+.hero h1 span { color: var(--parchment); }
+.hero-lede { max-width: 510px; color: var(--muted); font-size: 16px; line-height: 1.7; margin: 0; }
+.hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 23px; margin-top: 30px; }
+.button {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 18px;
+  border: 1px solid #477d56;
+  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.button-primary { background: var(--green-soft); transition: background .15s ease, border-color .15s ease; }
+.text-link { color: var(--muted); font-size: 12px; }
+.text-link:hover { color: var(--text); }
+.text-link code { color: var(--parchment); }
+.hero-facts { display: flex; gap: 35px; margin-top: 54px; }
+.hero-facts div { display: grid; gap: 3px; }
+.hero-facts strong { font: 500 19px var(--mono); color: var(--text); }
+.hero-facts span { font-size: 11px; color: var(--muted); }
+
+.preview-wrap { padding: 15px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.preview-heading, .preview-foot, .preview-meta { display: flex; align-items: center; justify-content: space-between; font: 10px var(--mono); letter-spacing: .07em; color: var(--muted); }
+.preview-heading { padding: 2px 1px 13px; }
+.preview-live { color: #9cc5a5; }
+.preview-live i { display: inline-block; width: 6px; height: 6px; background: var(--green); margin-right: 6px; }
+.comparison { height: 330px; position: relative; display: flex; overflow: hidden; border: 1px solid #353a40; background: #7897a0; }
+.scene { width: 50%; height: 100%; position: relative; overflow: hidden; }
+.scene-source { background: linear-gradient(#85b7c1 0 48%, #b4c99c 48% 100%); image-rendering: pixelated; }
+.sun { position: absolute; width: 37px; height: 37px; background: #f0d48e; top: 12%; left: 19%; }
+.cloud { position: absolute; height: 9px; background: #d9e3d6; }
+.cloud-one { width: 55px; top: 24%; left: 49%; }
+.cloud-two { width: 32px; top: 34%; left: 11%; }
+.mountain { position: absolute; bottom: 35%; width: 0; height: 0; border-left: 115px solid transparent; border-right: 115px solid transparent; border-bottom: 160px solid #637f70; }
+.mountain-back { left: 8%; border-bottom-color: #78918a; }
+.mountain-front { left: 37%; transform: scale(.78); transform-origin: bottom; border-bottom-color: #526d5f; }
+.hill { position: absolute; width: 130%; height: 45%; bottom: 15%; border-radius: 50% 50% 0 0; }
+.hill-back { left: -20%; background: #7b9b60; }
+.hill-front { left: 28%; bottom: 5%; background: #547b49; }
+.river { position: absolute; z-index: 2; width: 38%; height: 44%; bottom: -8%; left: 34%; background: #6da9b0; transform: rotate(25deg); clip-path: polygon(37% 0, 100% 0, 64% 100%, 0 100%); }
+.tree { position: absolute; z-index: 3; bottom: 23%; width: 12px; height: 39px; background: #72543b; }
+.tree::before { content: ""; position: absolute; width: 38px; height: 35px; left: -13px; top: -25px; background: #385d3e; clip-path: polygon(50% 0,100% 100%,0 100%); }
+.tree-one { left: 15%; } .tree-two { right: 12%; bottom: 17%; transform: scale(1.25); }
+.scene-blocks { background-color: #758e80; }
+.block-art { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(16, 1fr); }
+.block-row { display: block; width: 100%; overflow: hidden; white-space: nowrap; font-size: clamp(15px, 1.8vw, 23px); line-height: 1; letter-spacing: -3px; color: transparent; background: repeating-linear-gradient(90deg, #82aeb3 0 12px, #70999f 12px 14px); }
+.r1,.r2,.r3 { background: repeating-linear-gradient(90deg,#80b2bb 0 12px,#729fa8 12px 14px); }
+.r4,.r5 { background: repeating-linear-gradient(90deg,#8b9b76 0 12px,#718b63 12px 14px); }
+.r6,.r7,.r8 { background: repeating-linear-gradient(90deg,#6f8d59 0 12px,#5d794b 12px 14px); }
+.r9,.r10 { background: repeating-linear-gradient(90deg,#66824f 0 12px,#536f43 12px 14px); }
+.r11,.r12,.r13 { background: repeating-linear-gradient(90deg,#6f9eaa 0 12px,#5f8998 12px 14px); }
+.r14,.r15,.r16 { background: repeating-linear-gradient(90deg,#56784b 0 12px,#45683e 12px 14px); }
+.compare-divider { position: absolute; z-index: 5; left: 50%; top: 0; bottom: 0; width: 2px; background: #f2f4f7; transform: translateX(-1px); }
+.compare-divider span { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 29px; height: 29px; display: grid; place-items: center; border: 1px solid #f2f4f7; border-radius: 50%; background: #171a1c; color: white; font: 14px var(--mono); }
+.scene-label { position: absolute; z-index: 4; bottom: 11px; padding: 5px 7px; color: white; background: #111214c9; font: 9px var(--mono); letter-spacing: .08em; }
+.source-label { left: 10px; } .result-label { right: 10px; }
+.preview-meta { padding: 14px 1px 12px; border-bottom: 1px solid var(--line); text-transform: none; letter-spacing: 0; font-size: 11px; }
+.preview-meta b { color: var(--parchment); font-weight: 500; }
+.preview-foot { padding: 11px 1px 1px; font-size: 9px; }
+.tiny-square { display: inline-block; width: 6px; height: 6px; background: var(--green); margin-right: 6px; }
+
+.features-section { padding-block: 48px 92px; }
+.section-heading { display: flex; justify-content: space-between; align-items: end; gap: 30px; margin-bottom: 26px; }
+.section-heading h2, .formats-title h2 { margin: 10px 0 0; font-size: clamp(28px, 3vw, 38px); letter-spacing: -.045em; font-weight: 500; }
+.section-heading > p { max-width: 310px; margin: 0 0 4px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.feature-card { min-height: 265px; padding: 23px; background: var(--panel); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.feature-wide { grid-column: span 1; }
+.feature-top { display: flex; justify-content: space-between; align-items: center; }
+.feature-glyph { color: var(--green); font: 22px var(--mono); }
+.feature-card h3 { margin: 28px 0 9px; font-size: 18px; font-weight: 500; letter-spacing: -.025em; }
+.feature-card p { max-width: 340px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.mini-terminal { display: inline-flex; align-items: center; gap: 8px; margin-top: 25px; padding: 8px 9px; border: 1px solid var(--line); color: var(--muted); font: 9px var(--mono); }
+.mini-terminal b { color: #9cc5a5; font-weight: 400; }
+.terminal-dot { width: 6px; height: 6px; background: var(--green); }
+.depth-demo { display: flex; align-items: end; gap: 3px; height: 33px; margin-top: 19px; }
+.depth-demo i { display: block; width: 20px; background: #547b49; border: 1px solid #789b6d; }
+.depth-demo i:nth-child(1),.depth-demo i:nth-child(5) { height: 12px; }
+.depth-demo i:nth-child(2),.depth-demo i:nth-child(4),.depth-demo i:nth-child(6) { height: 21px; }
+.depth-demo i:nth-child(3),.depth-demo i:nth-child(7) { height: 31px; }
+.grid-demo { display: flex; gap: 7px; margin-top: 20px; }
+.grid-demo span { width: 31px; height: 31px; display: grid; place-items: center; border: 1px solid #536b58; color: #b5d2b9; font: 8px var(--mono); background: #203327; }
+.dither-demo { display: grid; grid-template-columns: repeat(9, 8px); gap: 3px; margin-top: 20px; }
+.dither-demo span { width: 8px; height: 8px; background: #a8b78e; }
+.dither-demo span:nth-child(2n) { background: #4d754b; }
+.dither-demo span:nth-child(3n) { background: #789a78; }
+.dither-demo span:nth-child(4n) { background: #d0c39b; }
+.preset-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 18px; }
+.preset-tags span { padding: 5px 6px; border: 1px solid var(--line); color: var(--parchment); font: 8px var(--mono); }
+.export-mini { display: flex; align-items: center; gap: 8px; margin-top: 21px; font: 10px var(--mono); color: var(--parchment); }
+.export-mini span:not(.export-arrow) { padding: 7px 8px; border: 1px solid var(--line); background: #15171a; }
+.export-arrow { color: var(--green); margin-left: auto; font-size: 18px; }
+
+.formats-section { border-block: 1px solid var(--line); background: #17191c; }
+.formats-inner { min-height: 170px; display: grid; grid-template-columns: 1.35fr 1fr 1.15fr 1fr; align-items: center; gap: 25px; padding-block: 28px; }
+.formats-title h2 { font-size: 24px; }
+.format-item { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.file-icon { width: 42px; height: 49px; display: grid; place-items: center; border: 1px solid #8c9e83; color: #b8d3b3; background: #26372a; font: 10px var(--mono); clip-path: polygon(0 0,70% 0,100% 24%,100% 100%,0 100%); }
+.file-icon-map { border-color: #b5a77f; color: var(--parchment); background: #383326; }
+.file-icon-nbt { border-color: #668a9a; color: #a8c4cd; background: #25343a; }
+.format-item h3 { margin: 0 0 5px; font: 12px var(--mono); color: var(--text); }
+.format-item p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.format-item code { font-size: 9px; }
+
+.site-footer { min-height: 83px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.footer-brand { font-size: 11px; font-weight: 700; letter-spacing: .13em; }
+.footer-note { color: var(--muted); font-size: 11px; }
+.footer-link { color: var(--muted); font-size: 11px; }
+
+@media (min-width: 900px) {
+  .feature-card:nth-child(1), .feature-card:nth-child(6) { background: #1c1f23; }
+}
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; gap: 42px; padding-block: 65px; }
+  .hero-copy { max-width: 690px; }
+  .preview-wrap { width: min(100%, 680px); }
+  .feature-grid { grid-template-columns: repeat(2, 1fr); }
+  .formats-inner { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 620px) {
+  .shell, .site-header { width: calc(100% - 36px); }
+  .site-header { height: 66px; }
+  .main-nav { gap: 13px; }
+  .main-nav > a:not(.nav-cta) { display: none; }
+  .nav-cta { padding: 9px 10px; font-size: 11px; }
+  .brand { gap: 8px; font-size: 11px; }
+  .brand-mark { width: 25px; height: 25px; }
+  .hero { padding-block: 54px 62px; }
+  .hero h1 { font-size: clamp(40px, 12vw, 55px); }
+  .hero-lede { font-size: 14px; }
+  .hero-facts { gap: 25px; margin-top: 39px; }
+  .comparison { height: 250px; }
+  .section-heading { display: block; }
+  .section-heading > p { margin-top: 13px; }
+  .feature-grid { grid-template-columns: 1fr; }
+  .feature-card { min-height: 225px; }
+  .formats-inner { grid-template-columns: 1fr; gap: 23px; padding-block: 32px; }
+  .formats-title { margin-bottom: 4px; }
+  .site-footer { min-height: 100px; flex-wrap: wrap; padding-block: 20px; }
+  .footer-note { order: 3; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; }
+}
+
+
+/* Dark cartography surface and supplied project artwork */
+body {
+  background-color: #101113;
+  background-image:
+    linear-gradient(rgba(255,255,255,.014) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.014) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.site-header { background: rgba(16,17,19,.94); }
+.hero, .features-section, .site-footer { position: relative; }
+.preview-wrap { background: #17191c; }
+.image-comparison {
+  --split: 50%;
+  position: relative;
+  display: block;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #090a0b;
+  isolation: isolate;
+}
+.preview-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #090a0b;
+}
+.preview-panel img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  background: #090a0b;
+}
+.map-panel {
+  clip-path: inset(0 0 0 var(--split));
+}
+.map-panel img {
+  image-rendering: pixelated;
+}
+.preview-panel .scene-label { bottom: 10px; left: 10px; }
+.map-panel .scene-label { left: auto; right: 10px; }
+.compare-divider {
+  z-index: 6;
+  left: var(--split);
+  pointer-events: none;
+}
+.compare-divider span { cursor: ew-resize; }
+.compare-range {
+  position: absolute;
+  z-index: 8;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.image-comparison:focus-within { outline: 2px solid #9cc5a5; outline-offset: 3px; }
+.preview-meta { gap: 10px; }
+.preview-meta span { white-space: nowrap; }
+.site-footer {
+  display: block;
+  padding-block: 18px 14px;
+  border-top: 1px solid var(--line);
+}
+.footer-main {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.footer-credit {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 11px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 10px var(--mono);
+  letter-spacing: .015em;
+}
+.footer-credit strong { color: var(--text); font-weight: 500; }
+.credit-heart {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+.credit-contributors { color: #7e858c; margin-left: 3px; }
+@media (max-width: 620px) {
+  .image-comparison { aspect-ratio: 4 / 3; }
+  .preview-meta { flex-wrap: wrap; justify-content: flex-start; font-size: 9px; }
+  .footer-main { flex-wrap: wrap; row-gap: 12px; }
+  .footer-note { order: initial; width: auto; }
+  .footer-credit { flex-wrap: wrap; font-size: 9px; }
+}
+
+</style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="home.html" aria-label="MAPPER home">
+      <img class="brand-mark" src="https://minecraft.wiki/images/thumb/Map_Zoom_4.png/160px-Map_Zoom_4.png?df21f" alt="Minecraft map icon">
+      <span>M A P P E R</span>
+    </a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a href="#features">Features</a>
+      <a href="#formats">Formats</a>
+      <a href="#versions">Versions</a>
+      <a class="nav-cta" href="app.html">Open Editor <span aria-hidden="true">→</span></a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero shell">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> BROWSER-BASED MAP ART WORKSHOP</p>
+        <h1>Turn any image into <span>survival-ready</span> Minecraft map art.</h1>
+        <p class="hero-lede">Convert PNG, JPG, and WebP images into block palettes, 3D staircases, and schematic files. Everything runs locally in your browser — no uploads, no accounts.</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="app.html">Launch Generator <span aria-hidden="true">→</span></a>
+          <a class="text-link" href="#versions">Supported: <code>MC 1.12.2 – 1.21.8</code></a>
+        </div>
+        <div class="hero-facts" aria-label="Generator facts">
+          <div><strong>0</strong><span>uploads</span></div>
+          <div><strong>3</strong><span>export formats</span></div>
+          <div><strong>4×4</strong><span>max map grid</span></div>
+        </div>
+      </div>
+
+      <div class="preview-wrap">
+        <div class="preview-heading">
+          <span>CONVERSION PREVIEW</span>
+          <span class="preview-live"><i></i> MAPPER OUTPUT</span>
+        </div>
+        <div class="comparison image-comparison" id="imageCompare" style="--split:50%"
+             aria-label="Interactive before and after image comparison">
+          <figure class="preview-panel original-panel">
+            <img src="https://raw.githubusercontent.com/Crayon-Studio/Mapper/refs/heads/main/Assets/Index.html/store.webp"
+                 alt="Before: original MAPPER artwork" loading="eager">
+            <figcaption class="scene-label source-label">BEFORE</figcaption>
+          </figure>
+          <figure class="preview-panel map-panel">
+            <img src="https://raw.githubusercontent.com/Crayon-Studio/Mapper/refs/heads/main/Assets/Index.html/minecraft-map-art%281%29.png"
+                 alt="After: the artwork converted into Minecraft map art" loading="eager">
+            <figcaption class="scene-label result-label">AFTER</figcaption>
+          </figure>
+          <div class="compare-divider" aria-hidden="true"><span>↔</span></div>
+          <input class="compare-range" type="range" min="0" max="100" value="50"
+                 aria-label="Drag to compare before and after images"
+                 aria-valuetext="50 percent before, 50 percent after">
+        </div>
+        <div class="preview-meta">
+          <span><b>IMAGE → MAP ART</b></span>
+          <span>PALETTE CONVERSION</span>
+          <span>READY TO BUILD</span>
+        </div>
+        <div class="preview-foot">
+          <span><i class="tiny-square"></i> EXAMPLE PROJECT</span>
+          <span>CRAYON STUDIOS</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section shell" id="features">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">BUILT FOR THE BUILD</p>
+          <h2>From image to inventory.</h2>
+        </div>
+        <p>Precise controls for map makers, survival builders, and schematic workflows.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card feature-wide">
+          <div class="feature-top"><span class="feature-index">01 / PRIVACY</span><span class="feature-glyph">⌁</span></div>
+          <h3>100% Browser-Local</h3>
+          <p>Instant pixel processing on your own hardware. No server queues, tracking, or file uploads. Your source image stays on your device.</p>
+          <div class="mini-terminal"><span class="terminal-dot"></span> PROCESSING: <b>ON DEVICE</b></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="feature-index">02 / DEPTH</span><span class="feature-glyph">▥</span></div>
+          <h3>True 3D Staircasing</h3>
+          <p>Choose Flat (2D), Classic 3D Staircasing with 3 shades, or Valleys (3D Compact) to minimize build height.</p>
+          <div class="depth-demo"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="feature-index">03 / SCALE</span><span class="feature-glyph">▦</span></div>
+          <h3>Multi-Map Grids</h3>
+          <p>Scale from a single <code>1×1</code> map (<code>128px</code>) up to <code>4×4</code> (<code>512px</code>). Fit with Cover, Contain, or Stretch.</p>
+          <div class="grid-demo"><span>1×1</span><span>2×2</span><span>3×3</span><span>4×4</span></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-top"><span class="feature-index">04 / COLOR</span><span class="feature-glyph">▧</span></div>
+          <h3>Precision Dithering</h3>
+          <p>Use Floyd–Steinberg error diffusion, Bayer ordered patterns (<code>2×2</code>, <code>4×4</code>, <code>8×8</code>), or Nearest Color.</p>
+          <div class="dither-demo"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+        </article>
+        <article class="feature-card" id="versions">
+          <div class="feature-top"><span class="feature-index">05 / COMPATIBILITY</span><span class="feature-glyph">⌘</span></div>
+          <h3>Version &amp; Survival Presets</h3>
+          <p>Filter blocks from <code>1.12.2</code> to <code>1.21.8</code>. Start with Survival Cheap, Carpets Only, Wool, Concrete, or Terracotta.</p>
+          <div class="preset-tags"><span>SURVIVAL CHEAP</span><span>WOOL</span><span>CONCRETE</span></div>
+        </article>
+        <article class="feature-card feature-wide">
+          <div class="feature-top"><span class="feature-index">06 / EXPORT</span><span class="feature-glyph">⇩</span></div>
+          <h3>Direct World Exports</h3>
+          <p>Download pixel-exact <code>.png</code> previews, vanilla <code>map_0.dat</code> files for your world's <code>data/</code> folder, or Litematica / Structure Block <code>.nbt</code> schematics with automatic north support rows.</p>
+          <div class="export-mini"><span>.png</span><span>map_0.dat</span><span>.nbt</span><span class="export-arrow">↗</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="formats-section" id="formats">
+      <div class="shell formats-inner">
+        <div class="formats-title">
+          <p class="eyebrow">OUTPUT / FILE SPECS</p>
+          <h2>Ready for your world.</h2>
+        </div>
+        <div class="format-item">
+          <span class="file-icon">PNG</span>
+          <div><h3>.png</h3><p>Pixel-exact preview<br><code>Save anywhere</code></p></div>
+        </div>
+        <div class="format-item">
+          <span class="file-icon file-icon-map">DAT</span>
+          <div><h3>map_0.dat</h3><p>Vanilla map data<br><code>/world/data/</code></p></div>
+        </div>
+        <div class="format-item">
+          <span class="file-icon file-icon-nbt">NBT</span>
+          <div><h3>.nbt</h3><p>Litematica / structure<br><code>Import as schematic</code></p></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer shell">
+    <div class="footer-main">
+      <a class="footer-brand" href="home.html">M A P P E R</a>
+      <span class="footer-note"><i class="status-dot"></i> Runs locally in your browser</span>
+      <a class="footer-link" href="app.html">Back to editor <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="footer-credit">
+      <span>Made with</span>
+      <img src="https://raw.githubusercontent.com/Crayon-Studio/Mapper/refs/heads/main/Assets/Index.html/hardcore_full.png"
+           alt="" class="credit-heart">
+      <span>by <strong>Crayon Studios</strong></span>
+      <span class="credit-contributors">[Arro-p/Drbagelz]</span>
+    </div>
+  </footer>
+  <script>
+    (() => {
+      const comparison = document.getElementById('imageCompare');
+      if (!comparison) return;
+      const slider = comparison.querySelector('.compare-range');
+      const update = () => {
+        const value = slider.value;
+        comparison.style.setProperty('--split', value + '%');
+        slider.setAttribute('aria-valuetext',
+          value + ' percent before, ' + (100 - value) + ' percent after');
+      };
+      slider.addEventListener('input', update);
+      update();
+    })();
+  </script>
+</body>
+</html>
